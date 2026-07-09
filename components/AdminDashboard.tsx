@@ -13,6 +13,9 @@ interface AdminDashboardProps {
 
 const REPORT_LOGO_STORAGE_KEY = 'checklist-report-logo-data-url';
 const REPORT_LOGO_NAME_STORAGE_KEY = 'checklist-report-logo-name';
+const FINDING_STATUS_STORAGE_KEY = 'checklist-finding-status-map';
+const REVIEWED_BY_NAME_STORAGE_KEY = 'checklist-reviewed-by-name';
+const APPROVED_BY_NAME_STORAGE_KEY = 'checklist-approved-by-name';
 const MAX_REPORT_LOGO_SIZE = 2 * 1024 * 1024;
 
 const escapeHtmlAttribute = (value: string) =>
@@ -20,6 +23,163 @@ const escapeHtmlAttribute = (value: string) =>
 
 const escapeHtmlText = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const REPORT_MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const REPORT_MONTH_LABELS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const FINDING_STATUS_OPTIONS = ['Pending', 'Closed'] as const;
+
+type FindingSystemType = 'cctv' | 'access';
+type FindingStatus = typeof FINDING_STATUS_OPTIONS[number];
+
+interface FindingRow {
+  id: number | string;
+  system: FindingSystemType;
+  submission_date: string;
+  building: string;
+  asset_code: string;
+  asset_name: string;
+  issue: string;
+  ticket_number: string;
+  notes: string;
+  status_issue: FindingStatus;
+}
+
+interface FindingLogRow {
+  id: number | string;
+  submission_date?: string | null;
+  building?: string | null;
+  asset_code?: string | null;
+  asset_name?: string | null;
+  checkpoint?: string | null;
+  status?: string | null;
+  ticket_number?: string | null;
+  notes?: string | null;
+}
+
+const getFindingStatusKey = (system: FindingSystemType, id: number | string) => `${system}:${id}`;
+const getFindingTableName = (system: FindingSystemType) => system === 'cctv' ? 'logs' : 'logs_ac';
+const getReportSystemLabel = (system: FindingSystemType) => system === 'cctv' ? 'CCTV' : 'Access Control';
+const getPrintedBuildingText = (buildingFilter: string) => buildingFilter === 'all' ? 'ALL BUILDINGS' : buildingFilter.toUpperCase();
+const getFindingBuildingName = (system: FindingSystemType, buildingText: string) => {
+  const withoutSystemPrefix = system === 'cctv'
+    ? buildingText.replace(/^cctv\s+/i, '')
+    : buildingText.replace(/^access\s+control\s+/i, '').replace(/^access\s+/i, '');
+
+  return withoutSystemPrefix.replace(/\bDRC\s+(\d+)\b/gi, 'DRC$1');
+};
+const getDailyChecklistTitle = (system: FindingSystemType, buildingText: string) => {
+  const systemLabel = getReportSystemLabel(system);
+  const buildingName = getFindingBuildingName(system, buildingText);
+
+  return buildingName
+    ? `Daily Checklist ${systemLabel} ${buildingName}`
+    : `Daily Checklist ${systemLabel}`;
+};
+const getFindingLogKey = (row: FindingLogRow) => `${row.building || ''}|${row.asset_code || ''}|${row.checkpoint || ''}`;
+const DEFAULT_FINDING_ISSUES: Record<FindingSystemType, string[]> = {
+  cctv: ['Focus & Lens Clarity', 'Time Sync', 'Playback', 'Live View'],
+  access: ['Connection'],
+};
+const getFindingGroupKey = (row: FindingLogRow) => [
+  row.submission_date || '',
+  row.building || '',
+  row.asset_code || '',
+  row.asset_name || '',
+  row.ticket_number || '',
+  row.notes || '',
+].join('|');
+const chunkItems = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
+const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+const buildAutoFindingStatuses = (rows: FindingLogRow[]) => {
+  const autoStatuses: Record<string, FindingStatus> = {};
+  const lastIssueByAssetCheckpoint = new Map<string, number | string>();
+
+  rows.forEach(row => {
+    const rowId = row.id;
+    const findingKey = getFindingLogKey(row);
+
+    if (row.status === 'Issue') {
+      autoStatuses[String(rowId)] = 'Pending';
+      lastIssueByAssetCheckpoint.set(findingKey, rowId);
+      return;
+    }
+
+    if (row.status === 'OK') {
+      const lastIssueId = lastIssueByAssetCheckpoint.get(findingKey);
+      if (lastIssueId !== undefined) {
+        autoStatuses[String(lastIssueId)] = 'Closed';
+        lastIssueByAssetCheckpoint.delete(findingKey);
+      }
+    }
+  });
+
+  return autoStatuses;
+};
+
+const formatFindingIssue = (
+  system: FindingSystemType,
+  checkpoints: string[],
+  expectedCheckpoints: string[]
+) => {
+  const uniqueCheckpoints = Array.from(new Set(checkpoints.map(cp => cp.trim()).filter(Boolean)));
+  const normalizedIssues = new Set(uniqueCheckpoints.map(cp => cp.toLowerCase()));
+  const isCameraOffline = system === 'cctv'
+    && expectedCheckpoints.length > 0
+    && expectedCheckpoints.every(cp => normalizedIssues.has(cp.toLowerCase()));
+
+  if (isCameraOffline) return 'Camera Offline';
+  return uniqueCheckpoints.join(', ') || '-';
+};
+
+const buildFindingRows = (
+  issueRows: FindingLogRow[],
+  system: FindingSystemType,
+  autoStatuses: Record<string, FindingStatus>,
+  manualStatuses: Record<string, FindingStatus>,
+  expectedCheckpoints: string[]
+) => {
+  const groupedFindings = new Map<string, { firstRow: FindingLogRow; statusIds: string[]; checkpoints: string[] }>();
+
+  issueRows.forEach(row => {
+    const groupKey = getFindingGroupKey(row);
+    const currentGroup = groupedFindings.get(groupKey);
+
+    if (currentGroup) {
+      currentGroup.statusIds.push(String(row.id));
+      if (row.checkpoint) currentGroup.checkpoints.push(row.checkpoint);
+    } else {
+      groupedFindings.set(groupKey, { firstRow: row, statusIds: [String(row.id)], checkpoints: row.checkpoint ? [row.checkpoint] : [] });
+    }
+  });
+
+  return Array.from(groupedFindings.entries()).map(([groupKey, group]) => {
+    const statusKey = getFindingStatusKey(system, groupKey);
+    const autoStatus = group.statusIds.every(id => autoStatuses[id] === 'Closed') ? 'Closed' : 'Pending';
+    const row = group.firstRow;
+
+    return {
+      id: groupKey,
+      system,
+      submission_date: row.submission_date || '',
+      building: row.building || '',
+      asset_code: row.asset_code || '',
+      asset_name: row.asset_name || '',
+      issue: formatFindingIssue(system, group.checkpoints, expectedCheckpoints),
+      ticket_number: row.ticket_number || '',
+      notes: row.notes || '',
+      status_issue: manualStatuses[statusKey] || autoStatus,
+    };
+  });
+};
+
+const formatReportDate = (dateString: string) => {
+  if (!dateString) return '-';
+  const [year, month, day] = dateString.split('-');
+  const monthName = REPORT_MONTH_NAMES[Number(month) - 1] || month;
+  if (!year || !month || !day) return dateString;
+  return `${day} ${monthName} ${year}`;
+};
 
 export default function AdminDashboard({ currentUser, checklistTypes }: AdminDashboardProps) {
   const [adminView, setAdminView] = useState<'users' | 'items' | 'data' | 'reports'>('users');
@@ -29,6 +189,16 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   const [accessBuildings, setAccessBuildings] = useState<string[]>([]);
   const [reportLogoDataUrl, setReportLogoDataUrl] = useState('');
   const [reportLogoName, setReportLogoName] = useState('');
+  const [reviewedByName, setReviewedByName] = useState('');
+  const [approvedByName, setApprovedByName] = useState('');
+  const [findingType, setFindingType] = useState<FindingSystemType>('cctv');
+  const [findingBuilding, setFindingBuilding] = useState('all');
+  const [findingMonth, setFindingMonth] = useState(() => new Date().getMonth() + 1);
+  const [findingYear, setFindingYear] = useState(() => new Date().getFullYear());
+  const [findingRows, setFindingRows] = useState<FindingRow[]>([]);
+  const [findingStatuses, setFindingStatuses] = useState<Record<string, FindingStatus>>({});
+  const [isLoadingFindings, setIsLoadingFindings] = useState(false);
+  const [hasLoadedFindings, setHasLoadedFindings] = useState(false);
 
   // State untuk Loading PDF
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<'cctv' | 'access' | null>(null);
@@ -60,6 +230,19 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   useEffect(() => {
     setReportLogoDataUrl(window.localStorage.getItem(REPORT_LOGO_STORAGE_KEY) || '');
     setReportLogoName(window.localStorage.getItem(REPORT_LOGO_NAME_STORAGE_KEY) || '');
+    setReviewedByName(window.localStorage.getItem(REVIEWED_BY_NAME_STORAGE_KEY) || '');
+    setApprovedByName(window.localStorage.getItem(APPROVED_BY_NAME_STORAGE_KEY) || '');
+    const savedFindingStatuses = window.localStorage.getItem(FINDING_STATUS_STORAGE_KEY);
+    if (savedFindingStatuses) {
+      try {
+        const parsedStatuses = JSON.parse(savedFindingStatuses);
+        if (parsedStatuses && typeof parsedStatuses === 'object') {
+          setFindingStatuses(parsedStatuses);
+        }
+      } catch {
+        window.localStorage.removeItem(FINDING_STATUS_STORAGE_KEY);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -169,6 +352,234 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
     window.localStorage.removeItem(REPORT_LOGO_NAME_STORAGE_KEY);
   };
 
+  const handleReviewedByNameChange = (value: string) => {
+    setReviewedByName(value);
+    window.localStorage.setItem(REVIEWED_BY_NAME_STORAGE_KEY, value);
+  };
+
+  const handleApprovedByNameChange = (value: string) => {
+    setApprovedByName(value);
+    window.localStorage.setItem(APPROVED_BY_NAME_STORAGE_KEY, value);
+  };
+
+  const resetFindingRows = () => {
+    setFindingRows([]);
+    setHasLoadedFindings(false);
+  };
+
+  const loadFindingRows = async () => {
+    setIsLoadingFindings(true);
+    setHasLoadedFindings(false);
+
+    try {
+      const startDate = `${findingYear}-${String(findingMonth).padStart(2, '0')}-01`;
+      const lastDay = new Date(findingYear, findingMonth, 0).getDate();
+      const endDate = `${findingYear}-${String(findingMonth).padStart(2, '0')}-${lastDay}`;
+      const tableName = getFindingTableName(findingType);
+
+      let allRows: FindingLogRow[] = [];
+      let hasMore = true;
+      let from = 0;
+      const step = 1000;
+
+      while (hasMore) {
+        let query = supabase
+          .from(tableName)
+          .select('id, submission_date, building, asset_code, asset_name, checkpoint, ticket_number, notes, status')
+          .gte('submission_date', startDate)
+          .lte('submission_date', endDate)
+          .order('submission_date', { ascending: true })
+          .order('asset_code', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, from + step - 1);
+
+        if (findingBuilding !== 'all') query = query.eq('building', findingBuilding);
+
+        const { data, error } = await query;
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          allRows = [...allRows, ...data];
+          from += step;
+          if (data.length < step) hasMore = false;
+        } else {
+          hasMore = false;
+        }
+      }
+
+      const autoFindingStatuses = buildAutoFindingStatuses(allRows);
+      const expectedIssueCheckpoints = checklistTypes.find(type => type.id === findingType)?.checkpoints || DEFAULT_FINDING_ISSUES[findingType];
+      const mappedRows = buildFindingRows(
+        allRows.filter(row => row.status === 'Issue'),
+        findingType,
+        autoFindingStatuses,
+        findingStatuses,
+        expectedIssueCheckpoints
+      );
+
+      setFindingRows(mappedRows);
+      setHasLoadedFindings(true);
+    } catch (err: unknown) {
+      alert('Gagal mengambil data finding: ' + getErrorMessage(err));
+    } finally {
+      setIsLoadingFindings(false);
+    }
+  };
+
+  const handleFindingStatusChange = (row: FindingRow, status: FindingStatus) => {
+    const statusKey = getFindingStatusKey(row.system, row.id);
+    const nextStatuses = { ...findingStatuses, [statusKey]: status };
+
+    setFindingStatuses(nextStatuses);
+    setFindingRows(prev => prev.map(item => (
+      item.system === row.system && String(item.id) === String(row.id)
+        ? { ...item, status_issue: status }
+        : item
+    )));
+
+    try {
+      window.localStorage.setItem(FINDING_STATUS_STORAGE_KEY, JSON.stringify(nextStatuses));
+    } catch {
+      alert('Status tersimpan untuk sesi ini, tapi gagal disimpan di browser.');
+    }
+  };
+
+  const generateFindingReport = () => {
+    if (!hasLoadedFindings) {
+      alert('Muat data finding terlebih dahulu.');
+      return;
+    }
+
+    const monthName = REPORT_MONTH_NAMES[findingMonth - 1];
+    const printedBuildingText = getPrintedBuildingText(findingBuilding);
+    const systemLabel = getReportSystemLabel(findingType);
+    const dailyChecklistTitle = getDailyChecklistTitle(findingType, printedBuildingText);
+    const reportTitle = `Finding Form ${systemLabel} (${monthName}) (${printedBuildingText})`;
+    const findingLogoHtml = reportLogoDataUrl
+      ? `<img src="${escapeHtmlAttribute(reportLogoDataUrl)}" alt="Logo laporan" style="display:block;max-width:100%;max-height:44px;object-fit:contain;" />`
+      : '<span class="logo-text">BDx</span>';
+    const rowChunks = findingRows.length > 0 ? chunkItems(findingRows, 18) : [[] as FindingRow[]];
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>${escapeHtmlText(reportTitle)}</title>
+          <style>
+            @media print {
+              .no-print { display: none; }
+              @page { size: A4 landscape; margin: 0; }
+              body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              .page { margin: 0 !important; box-shadow: none !important; page-break-after: always; }
+              .page:last-child { page-break-after: auto; }
+            }
+            body { margin: 0; padding: 0; background: #f3f4f6; font-family: Arial, sans-serif; color: #111827; }
+            .page { width: 297mm; height: 209mm; padding: 10mm; margin: 10mm auto; background: white; box-sizing: border-box; position: relative; }
+            .header { display: grid; grid-template-columns: 15% 65% 20%; border: 1px solid #111827; min-height: 16mm; }
+            .logo { display: flex; align-items: center; justify-content: center; border-right: 1px solid #111827; padding: 2mm; }
+            .logo-text { font-size: 30px; line-height: 1; font-weight: 900; color: #1f2a44; letter-spacing: -2px; }
+            .title { display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #111827; }
+            .meta { border-left: 1px solid #111827; font-size: 7px; }
+            .meta-row { display: grid; grid-template-columns: 35% 65%; min-height: 5.3mm; border-bottom: 1px solid #111827; }
+            .meta-row:last-child { border-bottom: none; }
+            .meta-row-full { display: flex; align-items: center; min-height: 5.3mm; border-bottom: none; }
+            .meta-label { padding: 1mm; font-weight: 700; border-right: 1px solid #111827; }
+            .meta-value { padding: 1mm; }
+            .meta-label-full { padding: 1mm; font-weight: 700; }
+            .subhead { display: grid; grid-template-columns: 74mm 1fr; column-gap: 5mm; margin: 2mm 0 2mm; align-items: center; }
+            .info-grid { display: grid; grid-template-columns: 35mm 39mm; font-size: 8px; line-height: 1.2; border: 1px solid #111827; }
+            .info-label { background: #e5e7eb; padding: 2mm; border-right: 1px solid #111827; border-bottom: 1px solid #111827; display: flex; align-items: center; }
+            .info-value { padding: 2mm; border-bottom: 1px solid #111827; display: flex; align-items: center; }
+            .info-grid div:nth-last-child(-n+2) { border-bottom: none; }
+            .finding-title { font-size: 19px; color: #4b5563; font-weight: 500; text-align: left; }
+            table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+            th, td { border: 1px solid #374151; padding: 1.2mm; font-size: 7px; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
+            th { background: #e5e7eb; text-align: left; font-weight: 500; }
+            td { text-align: center; }
+            .notes { text-align: center; }
+            .signature-row { position: absolute; left: 24mm; right: 24mm; bottom: 10mm; display: flex; justify-content: space-between; font-size: 8px; }
+            .signature-box { width: 48mm; text-align: center; }
+            .signature-space { height: 22mm; }
+            .signature-name { margin-top: 1.5mm; font-weight: 500; min-height: 4mm; }
+            .page-no { position: absolute; right: 8mm; bottom: 5mm; color: #9ca3af; font-size: 7px; font-weight: 700; }
+          </style>
+        </head>
+        <body>
+          ${rowChunks.map((chunk, pageIdx) => `
+            <div class="page">
+              <div class="header">
+                <div class="logo">${findingLogoHtml}</div>
+                <div class="title">${escapeHtmlText(dailyChecklistTitle)}</div>
+                <div class="meta">
+                  <div class="meta-row"><div class="meta-label">Location</div><div class="meta-value">: CGK4</div></div>
+                  <div class="meta-row"><div class="meta-label">Date</div><div class="meta-value">: ${escapeHtmlText(monthName)} ${findingYear}</div></div>
+                  <div class="meta-row-full"><div class="meta-label-full">Internal</div></div>
+                </div>
+              </div>
+              <div class="subhead">
+                <div class="info-grid">
+                  <div class="info-label">building</div><div class="info-value">${escapeHtmlText(printedBuildingText)}</div>
+                  <div class="info-label">status</div><div class="info-value">Issue</div>
+                </div>
+                <div class="finding-title">Finding Form</div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width: 11%;">Submission Date</th>
+                    <th style="width: 13%;">Asset Code</th>
+                    <th style="width: 17%;">Asset Name</th>
+                    <th style="width: 13%;">Issue</th>
+                    <th style="width: 11%;">Ticket Number</th>
+                    <th style="width: 27%; text-align: center;">notes</th>
+                    <th style="width: 8%; text-align: center;">Status Issue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${chunk.length === 0
+                    ? '<tr><td colspan="7" style="height: 8mm; font-weight: 500;">There were no issues in this building during this period</td></tr>'
+                    : chunk.map(row => `
+                      <tr>
+                        <td>${escapeHtmlText(formatReportDate(row.submission_date))}</td>
+                        <td>${escapeHtmlText(row.asset_code || '-')}</td>
+                        <td>${escapeHtmlText(row.asset_name || '-')}</td>
+                        <td>${escapeHtmlText(row.issue || '-')}</td>
+                        <td>${escapeHtmlText(row.ticket_number || '-')}</td>
+                        <td class="notes">${escapeHtmlText(row.notes || '-')}</td>
+                        <td>${escapeHtmlText(row.status_issue)}</td>
+                      </tr>
+                    `).join('')
+                  }
+                </tbody>
+              </table>
+              <div class="signature-row">
+                <div class="signature-box">
+                  <div>Reviewed by</div>
+                  <div class="signature-space"></div>
+                  <div>____________________</div>
+                  <div class="signature-name">${escapeHtmlText(reviewedByName || '')}</div>
+                </div>
+                <div class="signature-box">
+                  <div>Approved by</div>
+                  <div class="signature-space"></div>
+                  <div>____________________</div>
+                  <div class="signature-name">${escapeHtmlText(approvedByName || '')}</div>
+                </div>
+              </div>
+              <div class="page-no">Page ${pageIdx + 1} of ${rowChunks.length}</div>
+            </div>
+          `).join('')}
+          <div class="no-print" style="position: fixed; right: 24px; bottom: 24px;">
+            <button onclick="window.print()" style="background:#00005C;color:white;border:0;border-radius:14px;padding:16px 36px;font-weight:900;box-shadow:0 18px 45px rgba(15,23,42,.3);cursor:pointer;">CETAK PDF A4</button>
+          </div>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
 const generateMonthlyReport = async (month: number, year: number, type: 'cctv' | 'access', buildingFilter: string) => {
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
     const lastDay = new Date(year, month, 0).getDate(); 
@@ -188,7 +599,8 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const monthName = monthNames[month - 1];
     const printedBuildingText = buildingFilter === 'all' ? 'ALL BUILDINGS' : buildingFilter.toUpperCase();
-    const reportDocumentTitle = `Laporan ${type.toUpperCase()} (${monthName}) (${printedBuildingText})`;
+    const reportSystemLabel = getReportSystemLabel(type);
+    const reportDocumentTitle = `Laporan ${reportSystemLabel} (${monthName}) (${printedBuildingText})`;
     const reportLogoHtml = reportLogoDataUrl
       ? `<img src="${escapeHtmlAttribute(reportLogoDataUrl)}" alt="Logo laporan" style="display: block; max-width: 100%; max-height: 48px; object-fit: contain;" />`
       : '<span class="text-4xl font-black text-blue-900 tracking-tighter">BDx</span>';
@@ -269,7 +681,7 @@ td, th {
             <div class="page-container page-break shadow-xl border border-gray-300">
               <div class="flex border border-black mb-1">
                 <div class="w-[15%] p-2 flex items-center justify-center border-r border-black">${reportLogoHtml}</div>
-                <div class="w-[65%] p-2 flex items-center justify-center font-bold text-lg border-r border-black uppercase text-center">Daily Checklist ${type.toUpperCase()}</div>
+                <div class="w-[65%] p-2 flex items-center justify-center font-bold text-lg border-r border-black text-center">Daily Checklist ${escapeHtmlText(reportSystemLabel)}</div>
                 <div class="w-[20%] flex flex-col text-[8px]">
                   <div class="flex flex-1 border-b border-black">
                     <div class="w-[35%] px-2 flex items-center font-bold border-r border-black">Location</div>
@@ -410,6 +822,28 @@ td, th {
                   )}
                 </div>
               </div>
+              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-5">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Reviewed by</label>
+                  <input
+                    type="text"
+                    value={reviewedByName}
+                    onChange={(e) => handleReviewedByNameChange(e.target.value)}
+                    placeholder="Nama reviewer"
+                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none border border-slate-100 focus:border-[#00005C]"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Approved by</label>
+                  <input
+                    type="text"
+                    value={approvedByName}
+                    onChange={(e) => handleApprovedByNameChange(e.target.value)}
+                    placeholder="Nama approver"
+                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none border border-slate-100 focus:border-[#00005C]"
+                  />
+                </div>
+              </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
               {['cctv', 'access'].map(type => (
@@ -449,6 +883,163 @@ td, th {
   )}
 </button>                </div>
               ))}
+            </div>
+            <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-6 max-w-6xl">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 rounded-2xl bg-rose-50 text-rose-600"><Search size={24} /></div>
+                  <div>
+                    <h4 className="font-black text-lg uppercase">Finding Form</h4>
+                    <p className="text-xs font-bold text-slate-400">Ambil semua data Issue, status otomatis mengikuti checklist berikutnya, lalu bisa disesuaikan admin.</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    onClick={loadFindingRows}
+                    disabled={isLoadingFindings}
+                    className="bg-[#00005C] text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 disabled:bg-slate-300 disabled:cursor-wait"
+                  >
+                    {isLoadingFindings ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
+                    MUAT FINDING
+                  </button>
+                  <button
+                    onClick={generateFindingReport}
+                    disabled={!hasLoadedFindings}
+                    className="bg-rose-600 text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  >
+                    <Printer size={18} />
+                    CETAK FINDING
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">System</label>
+                  <select
+                    value={findingType}
+                    onChange={(e) => {
+                      setFindingType(e.target.value as FindingSystemType);
+                      setFindingBuilding('all');
+                      resetFindingRows();
+                    }}
+                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                  >
+                    <option value="cctv">CCTV System</option>
+                    <option value="access">Access Control</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Building</label>
+                  <select
+                    value={findingBuilding}
+                    onChange={(e) => {
+                      setFindingBuilding(e.target.value);
+                      resetFindingRows();
+                    }}
+                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                  >
+                    <option value="all">Semua Gedung</option>
+                    {(findingType === 'cctv' ? cctvBuildings : accessBuildings).map(b => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Bulan</label>
+                  <select
+                    value={findingMonth}
+                    onChange={(e) => {
+                      setFindingMonth(Number(e.target.value));
+                      resetFindingRows();
+                    }}
+                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                  >
+                    {REPORT_MONTH_LABELS.map((monthLabel, i) => (
+                      <option key={monthLabel} value={i + 1}>{monthLabel}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Tahun</label>
+                  <input
+                    type="number"
+                    value={findingYear}
+                    onChange={(e) => {
+                      setFindingYear(Number(e.target.value));
+                      resetFindingRows();
+                    }}
+                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                <div className="bg-slate-50 px-5 py-3 flex items-center justify-between border-b border-slate-200">
+                  <p className="text-sm font-black text-[#00005C]">{findingRows.length} Finding Issue</p>
+                  <p className="text-xs font-bold text-slate-400">Checkpoint CCTV pada tanggal dan asset yang sama digabung menjadi 1 finding.</p>
+                </div>
+                <div className="overflow-x-auto">
+                  {isLoadingFindings ? (
+                    <div className="h-44 flex items-center justify-center text-[#00005C]"><Loader2 className="animate-spin" size={34} /></div>
+                  ) : hasLoadedFindings ? (
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#00005C] text-white text-[10px] uppercase tracking-widest">
+                        <tr>
+                          <th className="px-4 py-3 whitespace-nowrap">Submission Date</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Asset Code</th>
+                          <th className="px-4 py-3 min-w-[220px]">Asset Name</th>
+                          <th className="px-4 py-3 min-w-[180px]">Issue</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Ticket Number</th>
+                          <th className="px-4 py-3 min-w-[280px]">Notes</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Status Issue</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {findingRows.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="px-4 py-4 text-center font-bold text-slate-600">
+                              There were no issues in this building during this period
+                            </td>
+                          </tr>
+                        ) : (
+                          findingRows.map(row => (
+                            <tr key={`${row.system}-${row.id}`} className="hover:bg-slate-50">
+                              <td className="px-4 py-3 font-bold whitespace-nowrap">{formatReportDate(row.submission_date)}</td>
+                              <td className="px-4 py-3 font-black text-[#00005C] whitespace-nowrap">{row.asset_code || '-'}</td>
+                              <td className="px-4 py-3 font-bold text-slate-700">{row.asset_name || '-'}</td>
+                              <td className={`px-4 py-3 font-black ${row.issue === 'Camera Offline' ? 'text-rose-600' : 'text-slate-700'}`}>{row.issue || '-'}</td>
+                              <td className="px-4 py-3 font-black text-rose-600 whitespace-nowrap">{row.ticket_number || '-'}</td>
+                              <td className="px-4 py-3 text-slate-600">{row.notes || '-'}</td>
+                              <td className="px-4 py-3">
+                                <select
+                                  value={row.status_issue}
+                                  onChange={(e) => handleFindingStatusChange(row, e.target.value as FindingStatus)}
+                                  className={`rounded-xl px-3 py-2 font-black outline-none border ${
+                                    row.status_issue === 'Closed'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  }`}
+                                >
+                                  {FINDING_STATUS_OPTIONS.map(status => (
+                                    <option key={status} value={status}>{status}</option>
+                                  ))}
+                                </select>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="h-44 flex items-center justify-center text-center px-4">
+                      <p className="text-sm font-bold text-slate-400 italic">
+                        {hasLoadedFindings ? 'Tidak ada data Issue untuk filter ini.' : 'Pilih filter lalu klik Muat Finding.'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}
