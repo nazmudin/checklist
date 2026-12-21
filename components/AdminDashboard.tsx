@@ -1,11 +1,13 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles, Files } from 'lucide-react';
+import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles, Files, PenLine } from 'lucide-react';
 // Import tipe data dari bapaknya (page.tsx)
 import { ChecklistType, AppUser } from '@/app/page';
 import DataManager from '@/components/DataManager';
 import { callAdminApi, generateReadablePassword } from '@/lib/adminApi';
+import { isImageDataUrl, prepareUploadedSignature, readStoredSignature } from '@/lib/signatureImage';
+import SignaturePadModal from '@/components/SignaturePadModal';
 
 interface AdminDashboardProps {
   currentUser: AppUser | null;
@@ -18,6 +20,11 @@ const FINDING_STATUS_STORAGE_KEY = 'checklist-finding-status-map';
 const REVIEWED_BY_NAME_STORAGE_KEY = 'checklist-reviewed-by-name';
 const APPROVED_BY_NAME_STORAGE_KEY = 'checklist-approved-by-name';
 const INCLUDE_FINDING_STORAGE_KEY = 'checklist-report-include-finding';
+const SIGNATURE_STORAGE_KEYS = {
+  reviewed: 'checklist-reviewed-by-signature',
+  approved: 'checklist-approved-by-signature',
+} as const;
+type SignatureRole = keyof typeof SIGNATURE_STORAGE_KEYS;
 const MAX_REPORT_LOGO_SIZE = 2 * 1024 * 1024;
 
 const escapeHtmlAttribute = (value: string) =>
@@ -233,8 +240,24 @@ interface FindingReportModel {
   findingLogoHtml: string;
   reviewedByName: string;
   approvedByName: string;
+  reviewedBySignatureHtml: string;
+  approvedBySignatureHtml: string;
   rowChunks: FindingRow[][];
 }
+
+interface FindingSignatureSettings {
+  logoDataUrl: string;
+  reviewedByName: string;
+  approvedByName: string;
+  reviewedBySignature: string;
+  approvedBySignature: string;
+}
+
+// Gambar tanda tangan mengisi area kosong di atas garis "____" (tinggi 22mm, lebar 48mm),
+// rata bawah agar menempel di garis. Tanpa tanda tangan area tetap kosong seperti semula.
+const renderSignatureImage = (dataUrl: string, label: string) => (isImageDataUrl(dataUrl)
+  ? `<img src="${escapeHtmlAttribute(dataUrl)}" alt="${escapeHtmlAttribute(label)}" style="display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;" />`
+  : '');
 
 const fetchMonthlyLogs = async (
   type: FindingSystemType,
@@ -437,9 +460,7 @@ const buildFindingReportModel = (
   month: number,
   year: number,
   buildingFilter: string,
-  logoDataUrl: string,
-  reviewedByName: string,
-  approvedByName: string
+  { logoDataUrl, reviewedByName, approvedByName, reviewedBySignature, approvedBySignature }: FindingSignatureSettings
 ): FindingReportModel => {
   const monthName = REPORT_MONTH_NAMES[month - 1];
   const printedBuildingText = getPrintedBuildingText(buildingFilter);
@@ -451,11 +472,19 @@ const buildFindingReportModel = (
     : '<span class="logo-text">BDx</span>';
   const rowChunks = rows.length > 0 ? chunkItems(rows, 18) : [[] as FindingRow[]];
 
-  return { reportTitle, monthName, findingYear: year, printedBuildingText, dailyChecklistTitle, findingLogoHtml, reviewedByName, approvedByName, rowChunks };
+  return {
+    reportTitle, monthName, findingYear: year, printedBuildingText, dailyChecklistTitle, findingLogoHtml, reviewedByName, approvedByName,
+    reviewedBySignatureHtml: renderSignatureImage(reviewedBySignature, 'Tanda tangan Reviewed by'),
+    approvedBySignatureHtml: renderSignatureImage(approvedBySignature, 'Tanda tangan Approved by'),
+    rowChunks,
+  };
 };
 
 const renderFindingReportPages = (model: FindingReportModel, pageOffset = 0, totalPages = model.rowChunks.length) => {
-  const { monthName, findingYear, printedBuildingText, dailyChecklistTitle, findingLogoHtml, reviewedByName, approvedByName, rowChunks } = model;
+  const {
+    monthName, findingYear, printedBuildingText, dailyChecklistTitle, findingLogoHtml, reviewedByName, approvedByName,
+    reviewedBySignatureHtml, approvedBySignatureHtml, rowChunks,
+  } = model;
 
   return rowChunks.map((chunk, pageIdx) => `
             <div class="page">
@@ -507,13 +536,13 @@ const renderFindingReportPages = (model: FindingReportModel, pageOffset = 0, tot
               <div class="signature-row">
                 <div class="signature-box">
                   <div>Reviewed by</div>
-                  <div class="signature-space"></div>
+                  <div class="signature-space">${reviewedBySignatureHtml}</div>
                   <div>____________________</div>
                   <div class="signature-name">${escapeHtmlText(reviewedByName || '')}</div>
                 </div>
                 <div class="signature-box">
                   <div>Approved by</div>
-                  <div class="signature-space"></div>
+                  <div class="signature-space">${approvedBySignatureHtml}</div>
                   <div>____________________</div>
                   <div class="signature-name">${escapeHtmlText(approvedByName || '')}</div>
                 </div>
@@ -726,6 +755,12 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   const [reportLogoName, setReportLogoName] = useState('');
   const [reviewedByName, setReviewedByName] = useState('');
   const [approvedByName, setApprovedByName] = useState('');
+  // Tanda tangan Reviewed by / Approved by (data URL PNG, disimpan di browser seperti logo & nama)
+  const [signatures, setSignatures] = useState<Record<SignatureRole, string>>(() => ({
+    reviewed: readStoredSignature(SIGNATURE_STORAGE_KEYS.reviewed),
+    approved: readStoredSignature(SIGNATURE_STORAGE_KEYS.approved),
+  }));
+  const [signaturePadFor, setSignaturePadFor] = useState<SignatureRole | null>(null);
   const [findingType, setFindingType] = useState<FindingSystemType>('cctv');
   const [findingBuilding, setFindingBuilding] = useState('all');
   const [findingMonth, setFindingMonth] = useState(() => new Date().getMonth() + 1);
@@ -945,6 +980,40 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
     window.localStorage.setItem(APPROVED_BY_NAME_STORAGE_KEY, value);
   };
 
+  const saveSignature = (role: SignatureRole, dataUrl: string) => {
+    setSignatures(prev => ({ ...prev, [role]: dataUrl }));
+    try {
+      if (dataUrl) window.localStorage.setItem(SIGNATURE_STORAGE_KEYS[role], dataUrl);
+      else window.localStorage.removeItem(SIGNATURE_STORAGE_KEYS[role]);
+    } catch {
+      alert('Tanda tangan dipakai untuk sesi ini, tapi gagal disimpan di browser.');
+    }
+  };
+
+  const handleSignatureUpload = async (role: SignatureRole, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      saveSignature(role, await prepareUploadedSignature(file));
+    } catch (err: unknown) {
+      alert('Gagal memakai gambar tanda tangan: ' + getErrorMessage(err));
+    }
+  };
+
+  const handleRemoveSignature = (role: SignatureRole) => {
+    if (!window.confirm('Hapus tanda tangan ini dari laporan?')) return;
+    saveSignature(role, '');
+  };
+
+  const findingPrintSettings: FindingSignatureSettings = {
+    logoDataUrl: reportLogoDataUrl,
+    reviewedByName,
+    approvedByName,
+    reviewedBySignature: signatures.reviewed,
+    approvedBySignature: signatures.approved,
+  };
+
   const resetFindingRows = () => {
     setFindingRows([]);
     setHasLoadedFindings(false);
@@ -1033,7 +1102,7 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
       return;
     }
 
-    const findingModel = buildFindingReportModel(findingRows, findingType, findingMonth, findingYear, findingBuilding, reportLogoDataUrl, reviewedByName, approvedByName);
+    const findingModel = buildFindingReportModel(findingRows, findingType, findingMonth, findingYear, findingBuilding, findingPrintSettings);
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -1160,7 +1229,7 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
       const findingModel = includeFinding
         ? buildFindingReportModel(
           deriveFindingRowsFromLogs(group.rows, type, findingStatuses, expectedIssueCheckpoints),
-          type, month, year, group.building, reportLogoDataUrl, reviewedByName, approvedByName
+          type, month, year, group.building, findingPrintSettings
         )
         : null;
       const monthlyPageCount = monthlyModel.assetChunks.length;
@@ -1320,27 +1389,71 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                 </div>
               </div>
               <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-5">
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Reviewed by</label>
-                  <input
-                    type="text"
-                    value={reviewedByName}
-                    onChange={(e) => handleReviewedByNameChange(e.target.value)}
-                    placeholder="Nama reviewer"
-                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none border border-slate-100 focus:border-[#00005C]"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Approved by</label>
-                  <input
-                    type="text"
-                    value={approvedByName}
-                    onChange={(e) => handleApprovedByNameChange(e.target.value)}
-                    placeholder="Nama approver"
-                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none border border-slate-100 focus:border-[#00005C]"
-                  />
-                </div>
+                {([
+                  { role: 'reviewed', label: 'Reviewed by', value: reviewedByName, onChange: handleReviewedByNameChange, placeholder: 'Nama reviewer' },
+                  { role: 'approved', label: 'Approved by', value: approvedByName, onChange: handleApprovedByNameChange, placeholder: 'Nama approver' },
+                ] as const).map(signer => {
+                  const signature = signatures[signer.role];
+                  return (
+                    <div key={signer.role}>
+                      <label htmlFor={`signer-name-${signer.role}`} className="text-xs font-bold text-slate-500 uppercase block mb-2">{signer.label}</label>
+                      <input
+                        id={`signer-name-${signer.role}`}
+                        type="text"
+                        value={signer.value}
+                        onChange={(e) => signer.onChange(e.target.value)}
+                        placeholder={signer.placeholder}
+                        className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none border border-slate-100 focus:border-[#00005C]"
+                      />
+                      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                        <div className="relative h-20 w-full shrink-0 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white sm:w-44">
+                          {signature ? (
+                            <div
+                              role="img"
+                              aria-label={`Tanda tangan ${signer.label}`}
+                              className="absolute inset-x-3 top-2 bottom-3 bg-contain bg-bottom bg-no-repeat"
+                              style={{ backgroundImage: `url("${signature}")` }}
+                            />
+                          ) : (
+                            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-slate-300">Belum ada tanda tangan</span>
+                          )}
+                          <div className="pointer-events-none absolute inset-x-4 bottom-2.5 border-b border-slate-300" />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSignaturePadFor(signer.role)}
+                            className="flex items-center gap-1.5 rounded-xl bg-[#00005C] px-3 py-2 text-xs font-bold text-white hover:bg-blue-900"
+                          >
+                            <PenLine size={15} /> {signature ? 'Gambar Ulang' : 'Gambar'}
+                          </button>
+                          <label className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200">
+                            <Upload size={15} /> Upload
+                            <input
+                              type="file"
+                              accept="image/*"
+                              aria-label={`Upload tanda tangan ${signer.label}`}
+                              onChange={(e) => handleSignatureUpload(signer.role, e)}
+                              className="sr-only"
+                            />
+                          </label>
+                          {signature && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSignature(signer.role)}
+                              aria-label={`Hapus tanda tangan ${signer.label}`}
+                              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 size={15} /> Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+              <p className="mt-3 text-xs font-medium text-slate-400">Tanda tangan dicetak di Finding Form di atas garis Reviewed by / Approved by. Upload foto/scan tinta gelap di kertas putih; latar putih otomatis dihapus. Tersimpan di browser ini saja.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
               {['cctv', 'access'].map(type => (
@@ -1580,6 +1693,14 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
         )}
 
         {/* MODAL RESET PASSWORD */}
+        {signaturePadFor && (
+          <SignaturePadModal
+            roleLabel={signaturePadFor === 'reviewed' ? 'Reviewed by' : 'Approved by'}
+            signerName={signaturePadFor === 'reviewed' ? reviewedByName : approvedByName}
+            onCancel={() => setSignaturePadFor(null)}
+            onSave={(dataUrl) => { saveSignature(signaturePadFor, dataUrl); setSignaturePadFor(null); }}
+          />
+        )}
         {resetTarget && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={closeResetPassword}>
             <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
