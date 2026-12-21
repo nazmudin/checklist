@@ -199,6 +199,11 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   const [findingStatuses, setFindingStatuses] = useState<Record<string, FindingStatus>>({});
   const [isLoadingFindings, setIsLoadingFindings] = useState(false);
   const [hasLoadedFindings, setHasLoadedFindings] = useState(false);
+  // Default pilihan laporan bulanan = bulan & tahun berjalan (sebelumnya selalu Januari 2026)
+  const [defaultReportPeriod] = useState(() => {
+    const now = new Date();
+    return { month: now.getMonth() + 1, year: now.getFullYear() };
+  });
 
   // State untuk Loading PDF
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<'cctv' | 'access' | null>(null);
@@ -856,7 +861,7 @@ td, th {
     <option key={b} value={b}>{b}</option>
   ))}
 </select>
-                  <div className="flex gap-2"><select id={`month-${type}`} className="flex-1 bg-slate-50 p-3 rounded-xl font-bold">{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select><input id={`year-${type}`} type="number" defaultValue="2026" className="w-24 bg-slate-50 p-3 rounded-xl font-bold" /></div>
+                  <div className="flex gap-2"><select id={`month-${type}`} defaultValue={defaultReportPeriod.month} className="flex-1 bg-slate-50 p-3 rounded-xl font-bold">{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select><input id={`year-${type}`} type="number" defaultValue={defaultReportPeriod.year} className="w-24 bg-slate-50 p-3 rounded-xl font-bold" /></div>
 <button 
   onClick={() => handleGeneratePdfClick(type as 'cctv' | 'access')} 
   disabled={isGeneratingPdf !== null}
@@ -976,7 +981,15 @@ td, th {
 
               <div className="rounded-2xl border border-slate-200 overflow-hidden">
                 <div className="bg-slate-50 px-5 py-3 flex items-center justify-between border-b border-slate-200">
-                  <p className="text-sm font-black text-[#00005C]">{findingRows.length} Finding Issue</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-black text-[#00005C]">{findingRows.length} Finding Issue</p>
+                    {hasLoadedFindings && findingRows.length > 0 && (
+                      <>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">{findingRows.filter(row => row.status_issue === 'Pending').length} Pending</span>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">{findingRows.filter(row => row.status_issue === 'Closed').length} Closed</span>
+                      </>
+                    )}
+                  </div>
                   <p className="text-xs font-bold text-slate-400">Checkpoint CCTV pada tanggal dan asset yang sama digabung menjadi 1 finding.</p>
                 </div>
                 <div className="overflow-x-auto">

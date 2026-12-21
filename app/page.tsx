@@ -6,11 +6,12 @@ import LoginForm from '@/components/LoginForm';
 import SelectionScreen from '@/components/SelectionScreen';
 import ChecklistForm from '@/components/ChecklistForm';
 import AdminDashboard from '@/components/AdminDashboard';
+import { getDraftKey, removeDraft } from '@/lib/checklistDraft';
 
 // --- TIPE DATA & DATA STATIS ---
 export interface ChecklistType { id: string; name: string; description: string; checkpoints: string[]; }
 export interface AppUser { id: string; name: string; role: 'admin' | 'staff'; allowedChecklists: string[]; }
-export interface ChecklistItem { assetCode: string; assetName: string; building: string; status: Record<string, 'OK' | 'Issue' | null>; notes: Record<string, string>; tickets: Record<string, string>; }
+export interface ChecklistItem { assetCode: string; assetName: string; building: string; status: Record<string, 'OK' | 'Issue' | null>; notes: Record<string, string>; tickets: Record<string, string>; masterTicket?: string; masterNote?: string; }
 
 export const checklistTypes: ChecklistType[] = [
   { id: 'access', name: 'Access Control', description: 'Pemeriksaan sistem pintu & gate', checkpoints: ['Connection'] },
@@ -113,8 +114,14 @@ export default function App() {
 
     const { error } = await supabase.from(targetTable).insert(records);
     if (!error) {
-      setMsg({ t: 's', text: `Laporan ${building} Berhasil Disimpan!` });
-      setTimeout(() => { setView('selection'); setMsg(null); }, 2000);
+      // Tetap di form supaya inspector bisa langsung lanjut ke gedung berikutnya.
+      const successText = `Laporan ${building} Berhasil Disimpan! Silakan pilih gedung berikutnya.`;
+      removeDraft(getDraftKey(currentUser.id, activeChecklist.id, date, building));
+      setFormItems(prev => prev.map(item => item.building === building ? { ...item, status: {}, notes: {}, tickets: {}, masterTicket: '', masterNote: '' } : item));
+      setBuilding(''); setTicket('');
+      setMsg({ t: 's', text: successText });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => setMsg(current => current?.text === successText ? null : current), 4000);
     } else { setMsg({ t: 'e', text: error.message }); }
     setIsSubmitting(false);
   };
