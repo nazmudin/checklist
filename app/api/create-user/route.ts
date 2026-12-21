@@ -1,17 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-
-// Pakai service_role key biar punya akses dewa (bisa bikin user tanpa login ulang)
-// Bypasses semua aturan RLS!
-const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: { autoRefreshToken: false, persistSession: false }
-});
+import { requireAdmin, supabaseAdmin } from '@/lib/server/supabaseAdmin';
 
 export async function POST(request: Request) {
+  // Hanya admin yang sedang login boleh mendaftarkan user baru
+  const auth = await requireAdmin(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const { username, fullName, password, role, allowedChecklists } = await request.json();
 
