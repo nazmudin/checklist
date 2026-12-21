@@ -1,16 +1,18 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/lib/supabase';
-import { Check, X, LayoutDashboard, Loader2, ChevronRight, LogOut, Shield } from 'lucide-react';
+import { supabase, consumeAuthRedirect, clearAuthRedirectFromUrl } from '@/lib/supabase';
+import { Check, X, LayoutDashboard, Loader2, ChevronRight, LogOut, Shield, KeyRound } from 'lucide-react';
 import LoginForm from '@/components/LoginForm';
 import SelectionScreen from '@/components/SelectionScreen';
 import ChecklistForm from '@/components/ChecklistForm';
 import AdminDashboard from '@/components/AdminDashboard';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
+import { getDraftKey, removeDraft } from '@/lib/checklistDraft';
 
 // --- TIPE DATA & DATA STATIS ---
 export interface ChecklistType { id: string; name: string; description: string; checkpoints: string[]; }
 export interface AppUser { id: string; name: string; role: 'admin' | 'staff'; allowedChecklists: string[]; }
-export interface ChecklistItem { assetCode: string; assetName: string; building: string; status: Record<string, 'OK' | 'Issue' | null>; notes: Record<string, string>; tickets: Record<string, string>; }
+export interface ChecklistItem { assetCode: string; assetName: string; building: string; status: Record<string, 'OK' | 'Issue' | null>; notes: Record<string, string>; tickets: Record<string, string>; masterTicket?: string; masterNote?: string; }
 
 export const checklistTypes: ChecklistType[] = [
   { id: 'access', name: 'Access Control', description: 'Pemeriksaan sistem pintu & gate', checkpoints: ['Connection'] },
@@ -27,6 +29,7 @@ export default function App() {
 
   const [view, setView] = useState<'selection' | 'form' | 'admin'>('selection');
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [passwordModal, setPasswordModal] = useState<'change' | 'recovery' | null>(null);
 
   // --- FORM STATE ---
   const [activeChecklist, setActiveChecklist] = useState<ChecklistType | null>(null);
@@ -48,11 +51,18 @@ export default function App() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session?.user) fetchUserProfile(session.user.id);
+
+      // Dibuka dari link email Supabase (reset password / magic link)?
+      const redirect = consumeAuthRedirect();
+      if (redirect.error) setMsg({ t: 'e', text: 'Link login / reset password tidak valid atau sudah kedaluwarsa. Silakan minta link baru.' });
+      if (session?.user && redirect.isRecovery) setPasswordModal('recovery');
+      if (redirect.hasToken || redirect.error) clearAuthRedirectFromUrl();
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (event === 'PASSWORD_RECOVERY') setPasswordModal('recovery');
       if (session?.user) fetchUserProfile(session.user.id);
-      else setCurrentUser(null);
+      else { setCurrentUser(null); setPasswordModal(null); }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -113,8 +123,14 @@ export default function App() {
 
     const { error } = await supabase.from(targetTable).insert(records);
     if (!error) {
-      setMsg({ t: 's', text: `Laporan ${building} Berhasil Disimpan!` });
-      setTimeout(() => { setView('selection'); setMsg(null); }, 2000);
+      // Tetap di form supaya inspector bisa langsung lanjut ke gedung berikutnya.
+      const successText = `Laporan ${building} Berhasil Disimpan! Silakan pilih gedung berikutnya.`;
+      removeDraft(getDraftKey(currentUser.id, activeChecklist.id, date, building));
+      setFormItems(prev => prev.map(item => item.building === building ? { ...item, status: {}, notes: {}, tickets: {}, masterTicket: '', masterNote: '' } : item));
+      setBuilding(''); setTicket('');
+      setMsg({ t: 's', text: successText });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => setMsg(current => current?.text === successText ? null : current), 4000);
     } else { setMsg({ t: 'e', text: error.message }); }
     setIsSubmitting(false);
   };
@@ -139,7 +155,8 @@ export default function App() {
             {currentUser?.role === 'admin' && (
               <button onClick={() => setView('admin')} className={`p-2 rounded-xl transition-all ${view === 'admin' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10'}`}><LayoutDashboard size={20} /></button>
             )}
-            <button onClick={handleLogout} className="p-2 hover:bg-rose-500/20 text-rose-300 rounded-xl transition-all"><LogOut size={20} /></button>
+            <button onClick={() => setPasswordModal('change')} title="Ganti Password" aria-label="Ganti Password" className="p-2 hover:bg-white/10 rounded-xl transition-all"><KeyRound size={20} /></button>
+            <button onClick={handleLogout} title="Logout" aria-label="Logout" className="p-2 hover:bg-rose-500/20 text-rose-300 rounded-xl transition-all"><LogOut size={20} /></button>
           </div>
         </div>
       </nav>
@@ -171,6 +188,20 @@ export default function App() {
         
         {view === 'admin' && <AdminDashboard currentUser={currentUser} checklistTypes={checklistTypes} />}
       </main>
+
+      {passwordModal && session?.user?.email && (
+        <ChangePasswordModal
+          mode={passwordModal}
+          email={session.user.email}
+          onClose={() => setPasswordModal(null)}
+          onSuccess={(text) => {
+            setPasswordModal(null);
+            setMsg({ t: 's', text });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setTimeout(() => setMsg(current => current?.text === text ? null : current), 5000);
+          }}
+        />
+      )}
     </div>
   );
 }

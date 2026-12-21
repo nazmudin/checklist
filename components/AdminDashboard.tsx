@@ -1,10 +1,11 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw } from 'lucide-react';
+import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles } from 'lucide-react';
 // Import tipe data dari bapaknya (page.tsx)
 import { ChecklistType, AppUser } from '@/app/page';
 import DataManager from '@/components/DataManager';
+import { callAdminApi, generateReadablePassword } from '@/lib/adminApi';
 
 interface AdminDashboardProps {
   currentUser: AppUser | null;
@@ -199,6 +200,11 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   const [findingStatuses, setFindingStatuses] = useState<Record<string, FindingStatus>>({});
   const [isLoadingFindings, setIsLoadingFindings] = useState(false);
   const [hasLoadedFindings, setHasLoadedFindings] = useState(false);
+  // Default pilihan laporan bulanan = bulan & tahun berjalan (sebelumnya selalu Januari 2026)
+  const [defaultReportPeriod] = useState(() => {
+    const now = new Date();
+    return { month: now.getMonth() + 1, year: now.getFullYear() };
+  });
 
   // State untuk Loading PDF
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<'cctv' | 'access' | null>(null);
@@ -210,6 +216,13 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<'admin' | 'staff'>('staff');
   const [isCreatingUser, setIsCreatingUser] = useState(false);
+
+  // State Reset Password (admin mengganti password user yang lupa)
+  const [resetTarget, setResetTarget] = useState<{ id: string; name: string } | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   // State Purging Data
   const [delStartDate, setDelStartDate] = useState('');
@@ -269,12 +282,7 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault(); setIsCreatingUser(true);
     try {
-      const res = await fetch('/api/create-user', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: newUsername, fullName: newFullName, password: newPassword, role: newRole, allowedChecklists: ['access', 'cctv'] })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await callAdminApi('/api/create-user', { username: newUsername, fullName: newFullName, password: newPassword, role: newRole, allowedChecklists: ['access', 'cctv'] });
       alert(data.message); setShowAddUserModal(false);
       setNewUsername(''); setNewFullName(''); setNewPassword(''); setNewRole('staff'); loadAllUsers();
     } catch (err: any) { alert("Gagal menambahkan user: " + err.message); } finally { setIsCreatingUser(false); }
@@ -302,13 +310,50 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
     if (!window.confirm("Yakin MENGHAPUS PERMANEN?")) return;
     setIsDeletingLogs(true);
     try {
-      const res = await fetch('/api/delete-logs', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate: delStartDate, endDate: delEndDate, checklistType: delType })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await callAdminApi('/api/delete-logs', { startDate: delStartDate, endDate: delEndDate, checklistType: delType });
       alert("SUKSES: " + data.message); setDelStartDate(''); setDelEndDate(''); setPreviewResult(null);
     } catch (err: any) { alert("Gagal: " + err.message); } finally { setIsDeletingLogs(false); }
+  };
+
+  const openResetPassword = (user: { id: string; full_name?: string }) => {
+    setResetTarget({ id: user.id, name: user.full_name || 'User' });
+    setResetPasswordValue('');
+    setResetPasswordConfirm('');
+    setShowResetPassword(false);
+  };
+
+  const closeResetPassword = () => {
+    if (isResettingPassword) return;
+    setResetTarget(null);
+    setResetPasswordValue('');
+    setResetPasswordConfirm('');
+  };
+
+  const handleGenerateResetPassword = () => {
+    const generated = generateReadablePassword();
+    setResetPasswordValue(generated);
+    setResetPasswordConfirm(generated);
+    setShowResetPassword(true);
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    if (resetPasswordValue.length < 6) { alert('Password minimal 6 karakter.'); return; }
+    if (resetPasswordValue !== resetPasswordConfirm) { alert('Konfirmasi password tidak sama.'); return; }
+
+    setIsResettingPassword(true);
+    try {
+      await callAdminApi('/api/reset-password', { userId: resetTarget.id, newPassword: resetPasswordValue });
+      alert(`Password ${resetTarget.name} berhasil direset.\n\nPassword baru: ${resetPasswordValue}\n\nBerikan password ini ke yang bersangkutan secara langsung.`);
+      setResetTarget(null);
+      setResetPasswordValue('');
+      setResetPasswordConfirm('');
+    } catch (err: unknown) {
+      alert('Gagal reset password: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setIsResettingPassword(false);
+    }
   };
 
   const handleReportLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -756,7 +801,7 @@ td, th {
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex justify-between items-center"><h3 className="text-2xl font-black text-[#00005C]">Pengurusan Pengguna</h3><button onClick={() => setShowAddUserModal(true)} className="bg-[#00005C] text-white px-5 py-3 rounded-xl font-bold flex gap-2 hover:bg-blue-900"><Plus size={18} /> Tambah User</button></div>
             <div className="bg-white rounded-2xl p-6 shadow-sm overflow-x-auto">
-              <table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-400 text-[10px] uppercase font-bold tracking-widest"><tr><th className="px-6 py-4">Nama</th><th className="px-6 py-4">Role</th><th className="px-6 py-4">Akses</th><th className="px-6 py-4 text-right">Aksi</th></tr></thead><tbody className="divide-y divide-slate-50">{allUsers.map((user) => (<tr key={user.id} className="hover:bg-slate-50/50"><td className="px-6 py-4 font-bold text-slate-800">{user.full_name}</td><td className="px-6 py-4"><span className={`px-2 py-1 rounded-lg text-xs font-bold uppercase ${user.role === 'admin' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>{user.role}</span></td><td className="px-6 py-4 flex gap-2">{user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-1 bg-slate-100 rounded text-[10px] font-bold uppercase">{cl}</span>)}</td><td className="px-6 py-4 text-right"><button className="text-rose-500"><Trash2 size={16} /></button></td></tr>))}</tbody></table>
+              <table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-400 text-[10px] uppercase font-bold tracking-widest"><tr><th className="px-6 py-4">Nama</th><th className="px-6 py-4">Role</th><th className="px-6 py-4">Akses</th><th className="px-6 py-4 text-right">Aksi</th></tr></thead><tbody className="divide-y divide-slate-50">{allUsers.map((user) => (<tr key={user.id} className="hover:bg-slate-50/50"><td className="px-6 py-4 font-bold text-slate-800">{user.full_name}</td><td className="px-6 py-4"><span className={`px-2 py-1 rounded-lg text-xs font-bold uppercase ${user.role === 'admin' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>{user.role}</span></td><td className="px-6 py-4 flex gap-2">{user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-1 bg-slate-100 rounded text-[10px] font-bold uppercase">{cl}</span>)}</td><td className="px-6 py-4 text-right"><div className="flex justify-end items-center gap-3"><button onClick={() => openResetPassword(user)} title="Reset password user ini" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold hover:bg-amber-500 hover:text-white transition-colors"><KeyRound size={14} /> Reset Password</button><button className="text-rose-500"><Trash2 size={16} /></button></div></td></tr>))}</tbody></table>
             </div>
           </div>
         )}
@@ -856,7 +901,7 @@ td, th {
     <option key={b} value={b}>{b}</option>
   ))}
 </select>
-                  <div className="flex gap-2"><select id={`month-${type}`} className="flex-1 bg-slate-50 p-3 rounded-xl font-bold">{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select><input id={`year-${type}`} type="number" defaultValue="2026" className="w-24 bg-slate-50 p-3 rounded-xl font-bold" /></div>
+                  <div className="flex gap-2"><select id={`month-${type}`} defaultValue={defaultReportPeriod.month} className="flex-1 bg-slate-50 p-3 rounded-xl font-bold">{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select><input id={`year-${type}`} type="number" defaultValue={defaultReportPeriod.year} className="w-24 bg-slate-50 p-3 rounded-xl font-bold" /></div>
 <button 
   onClick={() => handleGeneratePdfClick(type as 'cctv' | 'access')} 
   disabled={isGeneratingPdf !== null}
@@ -976,7 +1021,15 @@ td, th {
 
               <div className="rounded-2xl border border-slate-200 overflow-hidden">
                 <div className="bg-slate-50 px-5 py-3 flex items-center justify-between border-b border-slate-200">
-                  <p className="text-sm font-black text-[#00005C]">{findingRows.length} Finding Issue</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-black text-[#00005C]">{findingRows.length} Finding Issue</p>
+                    {hasLoadedFindings && findingRows.length > 0 && (
+                      <>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">{findingRows.filter(row => row.status_issue === 'Pending').length} Pending</span>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">{findingRows.filter(row => row.status_issue === 'Closed').length} Closed</span>
+                      </>
+                    )}
+                  </div>
                   <p className="text-xs font-bold text-slate-400">Checkpoint CCTV pada tanggal dan asset yang sama digabung menjadi 1 finding.</p>
                 </div>
                 <div className="overflow-x-auto">
@@ -1040,6 +1093,38 @@ td, th {
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL RESET PASSWORD */}
+        {resetTarget && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={closeResetPassword}>
+            <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
+              <button type="button" onClick={closeResetPassword} className="absolute right-6 top-6 text-slate-400 hover:text-rose-500"><X size={24} /></button>
+              <div className="flex items-center gap-3 mb-2">
+                <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600"><KeyRound size={22} /></div>
+                <h3 className="text-2xl font-black text-[#00005C]">Reset Password</h3>
+              </div>
+              <p className="text-sm font-bold text-slate-500 mb-6">Atur password baru untuk <span className="text-[#00005C]">{resetTarget.name}</span>. Username tetap sama.</p>
+              <form onSubmit={handleResetPassword} className="space-y-4">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-500 uppercase">Password Baru</label>
+                    <button type="button" onClick={handleGenerateResetPassword} className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"><WandSparkles size={14} /> Buat acak</button>
+                  </div>
+                  <div className="relative mt-1">
+                    <input type={showResetPassword ? 'text' : 'password'} required minLength={6} autoComplete="new-password" value={resetPasswordValue} onChange={e => setResetPasswordValue(e.target.value)} placeholder="Minimal 6 karakter" className="w-full bg-slate-50 rounded-xl p-3 pr-12 font-bold outline-none border border-slate-100 focus:border-[#00005C]" />
+                    <button type="button" onClick={() => setShowResetPassword(v => !v)} aria-label={showResetPassword ? 'Sembunyikan password' : 'Tampilkan password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#00005C]">{showResetPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Ulangi Password Baru</label>
+                  <input type={showResetPassword ? 'text' : 'password'} required autoComplete="new-password" value={resetPasswordConfirm} onChange={e => setResetPasswordConfirm(e.target.value)} className={`w-full mt-1 bg-slate-50 rounded-xl p-3 font-bold outline-none border ${resetPasswordConfirm && resetPasswordConfirm !== resetPasswordValue ? 'border-rose-300 focus:border-rose-500' : 'border-slate-100 focus:border-[#00005C]'}`} />
+                  {resetPasswordConfirm && resetPasswordConfirm !== resetPasswordValue && <p className="mt-1 text-xs font-bold text-rose-600">Password tidak sama.</p>}
+                </div>
+                <button type="submit" disabled={isResettingPassword} className="w-full bg-[#00005C] text-white p-4 rounded-xl font-bold flex justify-center items-center gap-2 mt-6 disabled:opacity-50">{isResettingPassword ? <Loader2 className="animate-spin" /> : <><KeyRound size={18} /> SIMPAN PASSWORD BARU</>}</button>
+              </form>
             </div>
           </div>
         )}
