@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles } from 'lucide-react';
+import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles, Files } from 'lucide-react';
 // Import tipe data dari bapaknya (page.tsx)
 import { ChecklistType, AppUser } from '@/app/page';
 import DataManager from '@/components/DataManager';
@@ -17,6 +17,7 @@ const REPORT_LOGO_NAME_STORAGE_KEY = 'checklist-report-logo-name';
 const FINDING_STATUS_STORAGE_KEY = 'checklist-finding-status-map';
 const REVIEWED_BY_NAME_STORAGE_KEY = 'checklist-reviewed-by-name';
 const APPROVED_BY_NAME_STORAGE_KEY = 'checklist-approved-by-name';
+const INCLUDE_FINDING_STORAGE_KEY = 'checklist-report-include-finding';
 const MAX_REPORT_LOGO_SIZE = 2 * 1024 * 1024;
 
 const escapeHtmlAttribute = (value: string) =>
@@ -182,6 +183,539 @@ const formatReportDate = (dateString: string) => {
   return `${day} ${monthName} ${year}`;
 };
 
+// ===================== Cetak laporan: model + renderer bersama =====================
+// Markup halaman laporan bulanan & Finding Form dipakai bersama oleh cetak satuan dan
+// export gabungan (laporan + Finding Form, per gedung), jadi tampilannya selalu identik.
+
+interface MonthlyLogRow {
+  id: number | string;
+  submission_date: string;
+  building?: string | null;
+  asset_code: string;
+  asset_name?: string | null;
+  checkpoint: string;
+  status?: string | null;
+  inspector_name?: string | null;
+  ticket_number?: string | null;
+  notes?: string | null;
+}
+
+interface MonthlyAssetEntry {
+  code: string;
+  name?: string | null;
+  cp: string;
+  days: Record<number, string>;
+}
+
+interface MonthlyReportModel {
+  type: FindingSystemType;
+  year: number;
+  monthName: string;
+  lastDay: number;
+  printedBuildingText: string;
+  reportSystemLabel: string;
+  reportDocumentTitle: string;
+  reportLogoHtml: string;
+  reportDays: number[];
+  dayColumnWidth: string;
+  assetsMap: Record<string, MonthlyAssetEntry>;
+  dailyInitials: Record<number, string>;
+  sortedCheckpoints: string[];
+  assetChunks: string[][];
+}
+
+interface FindingReportModel {
+  reportTitle: string;
+  monthName: string;
+  findingYear: number;
+  printedBuildingText: string;
+  dailyChecklistTitle: string;
+  findingLogoHtml: string;
+  reviewedByName: string;
+  approvedByName: string;
+  rowChunks: FindingRow[][];
+}
+
+const fetchMonthlyLogs = async (
+  type: FindingSystemType,
+  month: number,
+  year: number,
+  buildingFilter: string,
+  onProgress?: (rowCount: number) => void
+) => {
+  const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+  const lastDay = new Date(year, month, 0).getDate();
+  const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
+  const tableName = type === 'cctv' ? 'logs' : 'logs_ac';
+
+  let allData: MonthlyLogRow[] = []; let hasMore = true; let from = 0; const step = 1000;
+  while (hasMore) {
+    let query = supabase.from(tableName).select('*').gte('submission_date', startDate).lte('submission_date', endDate).order('asset_code', { ascending: true }).order('id', { ascending: true }).range(from, from + step - 1);
+    if (buildingFilter !== 'all') query = query.eq('building', buildingFilter);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    if (data && data.length > 0) { allData = [...allData, ...data]; from += step; if (data.length < step) hasMore = false; } else { hasMore = false; }
+    onProgress?.(allData.length);
+  }
+  return allData;
+};
+
+const MONTHLY_REPORT_HEAD_ASSETS = `<script src="https://cdn.tailwindcss.com"></script>
+         <style>
+            @media print { 
+              .no-print { display: none; } 
+              @page { size: A4 landscape; margin: 0; } 
+              body { -webkit-print-color-adjust: exact; margin: 0; padding: 0; }
+              .page-container { 
+                margin: 0 !important; 
+                box-shadow: none !important; 
+                border: none !important; 
+                page-break-after: always; 
+              }
+              /* Mencegah halaman kosong di paling akhir */
+              .page-container:last-child {
+                page-break-after: auto;
+              }
+            } 
+            body { font-family: Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 0; } 
+            table { border-collapse: collapse; width: 100%; table-layout: fixed; } 
+           /* Style dasar untuk semua tabel */
+td, th { 
+  border: 1px solid black; 
+  font-size: 7px; 
+  text-align: center; 
+  overflow: hidden; 
+} 
+
+/* Khusus untuk tabel Access: Kunci tinggi barisnya */
+.table-access td, .table-access th {
+  height: 24px;
+  line-height: 1.1;
+}
+            .vertical-text { writing-mode: vertical-rl; transform: rotate(180deg); margin: auto; padding: 2px 0;} 
+            .bg-header { background-color: #e5e7eb !important; } 
+            .page-container { 
+              background: white; 
+              width: 297mm; 
+              height: 209mm; /* Dikurangi 1mm biar aman dari tumpah */
+              padding: 10mm; 
+              margin: 10mm auto; 
+              position: relative; 
+              box-sizing: border-box; /* KUNCI RAHASIA: Memaksa padding tetap di dalam 209mm */
+            } 
+          </style>`;
+
+const buildMonthlyReportModel = (
+  allData: MonthlyLogRow[],
+  month: number,
+  year: number,
+  type: FindingSystemType,
+  buildingFilter: string,
+  logoDataUrl: string
+): MonthlyReportModel => {
+  const lastDay = new Date(year, month, 0).getDate();
+  const monthName = REPORT_MONTH_NAMES[month - 1];
+  const printedBuildingText = getPrintedBuildingText(buildingFilter);
+  const reportSystemLabel = getReportSystemLabel(type);
+  const reportDocumentTitle = `Laporan ${reportSystemLabel} (${monthName}) (${printedBuildingText})`;
+  const reportLogoHtml = logoDataUrl
+    ? `<img src="${escapeHtmlAttribute(logoDataUrl)}" alt="Logo laporan" style="display: block; max-width: 100%; max-height: 48px; object-fit: contain;" />`
+    : '<span class="text-4xl font-black text-blue-900 tracking-tighter">BDx</span>';
+  const reportDays = Array.from({ length: lastDay }, (_, i) => i + 1);
+  const dayColumnWidth = `${(70 / lastDay).toFixed(3)}%`;
+
+  const assetsMap: Record<string, MonthlyAssetEntry> = {}; const allCheckpoints = new Set<string>(); const dailyInitials: Record<number, string> = {};
+  allData.forEach(row => {
+    const day = parseInt(row.submission_date.split('-')[2]); const key = `${row.asset_code}-${row.checkpoint}`;
+    allCheckpoints.add(row.checkpoint);
+    if (!dailyInitials[day] && row.inspector_name) dailyInitials[day] = row.inspector_name.substring(0, 3).toUpperCase();
+    if (!assetsMap[key]) assetsMap[key] = { code: row.asset_code, name: row.asset_name, cp: row.checkpoint, days: {} };
+    assetsMap[key].days[day] = row.status === 'OK' ? '✓' : (row.status === 'Issue' ? 'X' : '-');
+  });
+
+  const uniqueAssetCodes = Array.from(new Set(allData.map(r => r.asset_code)));
+  const sortedCheckpoints = Array.from(allCheckpoints).sort();
+  // Jumlah aset per halaman berdasarkan tipenya
+  const itemsPerPage = type === 'access' ? 21 : 10;
+  const assetChunks = chunkItems(uniqueAssetCodes, itemsPerPage);
+
+  return {
+    type, year, monthName, lastDay, printedBuildingText, reportSystemLabel, reportDocumentTitle, reportLogoHtml,
+    reportDays, dayColumnWidth, assetsMap, dailyInitials, sortedCheckpoints, assetChunks,
+  };
+};
+
+// pageOffset/totalPages dipakai saat laporan digabung dengan Finding Form (nomor halaman berlanjut).
+const renderMonthlyReportPages = (model: MonthlyReportModel, pageOffset = 0, totalPages = model.assetChunks.length) => {
+  const {
+    type, year, monthName, lastDay, printedBuildingText, reportSystemLabel, reportLogoHtml,
+    reportDays, dayColumnWidth, assetsMap, dailyInitials, sortedCheckpoints, assetChunks,
+  } = model;
+
+  return assetChunks.map((chunk, pageIdx) => `
+            <div class="page-container page-break shadow-xl border border-gray-300">
+              <div class="flex border border-black mb-1">
+                <div class="w-[15%] p-2 flex items-center justify-center border-r border-black">${reportLogoHtml}</div>
+                <div class="w-[65%] p-2 flex items-center justify-center font-bold text-lg border-r border-black text-center">Daily Checklist ${escapeHtmlText(reportSystemLabel)}</div>
+                <div class="w-[20%] flex flex-col text-[8px]">
+                  <div class="flex flex-1 border-b border-black">
+                    <div class="w-[35%] px-2 flex items-center font-bold border-r border-black">Location</div>
+                    <div class="w-[65%] px-2 flex items-center">: CGK4</div>
+                  </div>
+                  <div class="flex flex-1 border-b border-black">
+                    <div class="w-[35%] px-2 flex items-center font-bold border-r border-black">Date</div>
+                    <div class="w-[65%] px-2 flex items-center">: ${monthName} ${year}</div>
+                  </div>
+                  <div class="px-2 flex items-center flex-1">Internal</div>
+                </div>
+              </div>
+              <div class="text-[9px] mb-1 font-bold">Building : &nbsp;&nbsp;&nbsp;&nbsp;${printedBuildingText}</div>
+              <table class="${type === 'access' ? 'table-access' : ''}">
+                <thead>
+                  <tr class="bg-header font-bold"><th rowspan="3" class="w-[8%]">Asset Code</th><th rowspan="3" class="w-[12%]">Asset Name</th><th rowspan="3" class="w-[10%]">Checkpoint</th><th colspan="${lastDay}" class="py-1">Date & Initial</th></tr>
+                  <tr class="bg-header font-bold">${reportDays.map(day => `<th style="width: ${dayColumnWidth};">${String(day).padStart(2, '0')}</th>`).join('')}</tr>
+                  <tr class="bg-header font-bold h-8">${reportDays.map(day => { const init = dailyInitials[day] || ''; return `<th><div class="vertical-text">${init}</div></th>`; }).join('')}</tr>
+                </thead>
+                <tbody>
+                  ${chunk.map((code: string) => {
+                    return sortedCheckpoints.map((cp, cpIdx) => {
+                      const entry: Partial<MonthlyAssetEntry> & { days: Record<number, string> } = assetsMap[`${code}-${cp}`] || { days: {} }; const isLast = cpIdx === sortedCheckpoints.length - 1; const rBorder = isLast ? 'border-b-1 border-black' : '';
+                      return `<tr>${cpIdx === 0 ? `<td rowspan="${sortedCheckpoints.length}" class="font-bold border-b-1 border-black">${code}</td><td rowspan="${sortedCheckpoints.length}" class="text-left px-1 border-b-1 border-black font-medium">${entry.name || '---'}</td>` : ''}<td class="text-left px-1 ${rBorder}">${cp}</td>${reportDays.map(day => `<td class="${rBorder} font-bold text-gray-700">${entry.days[day] || '-'}</td>`).join('')}</tr>`;
+                    }).join('');
+                  }).join('')}
+                </tbody>
+              </table>
+              <div style="position: absolute; bottom: 10mm; right: 10mm;" class="text-right text-[9px] font-bold">
+  <p class="text-gray-400">Page ${pageOffset + pageIdx + 1} of ${totalPages}</p>
+</div>
+            </div>
+          `).join('');
+};
+
+const FINDING_REPORT_STYLE = `<style>
+            @media print {
+              .no-print { display: none; }
+              @page { size: A4 landscape; margin: 0; }
+              body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              .page { margin: 0 !important; box-shadow: none !important; page-break-after: always; }
+              .page:last-child { page-break-after: auto; }
+            }
+            body { margin: 0; padding: 0; background: #f3f4f6; font-family: Arial, sans-serif; color: #111827; }
+            .page { width: 297mm; height: 209mm; padding: 10mm; margin: 10mm auto; background: white; box-sizing: border-box; position: relative; }
+            .header { display: grid; grid-template-columns: 15% 65% 20%; border: 1px solid #111827; min-height: 16mm; }
+            .logo { display: flex; align-items: center; justify-content: center; border-right: 1px solid #111827; padding: 2mm; }
+            .logo-text { font-size: 30px; line-height: 1; font-weight: 900; color: #1f2a44; letter-spacing: -2px; }
+            .title { display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #111827; }
+            .meta { border-left: 1px solid #111827; font-size: 7px; }
+            .meta-row { display: grid; grid-template-columns: 35% 65%; min-height: 5.3mm; border-bottom: 1px solid #111827; }
+            .meta-row:last-child { border-bottom: none; }
+            .meta-row-full { display: flex; align-items: center; min-height: 5.3mm; border-bottom: none; }
+            .meta-label { padding: 1mm; font-weight: 700; border-right: 1px solid #111827; }
+            .meta-value { padding: 1mm; }
+            .meta-label-full { padding: 1mm; font-weight: 700; }
+            .subhead { display: grid; grid-template-columns: 74mm 1fr; column-gap: 5mm; margin: 2mm 0 2mm; align-items: center; }
+            .info-grid { display: grid; grid-template-columns: 35mm 39mm; font-size: 8px; line-height: 1.2; border: 1px solid #111827; }
+            .info-label { background: #e5e7eb; padding: 2mm; border-right: 1px solid #111827; border-bottom: 1px solid #111827; display: flex; align-items: center; }
+            .info-value { padding: 2mm; border-bottom: 1px solid #111827; display: flex; align-items: center; }
+            .info-grid div:nth-last-child(-n+2) { border-bottom: none; }
+            .finding-title { font-size: 19px; color: #4b5563; font-weight: 500; text-align: left; }
+            table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+            th, td { border: 1px solid #374151; padding: 1.2mm; font-size: 7px; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
+            th { background: #e5e7eb; text-align: left; font-weight: 500; }
+            td { text-align: center; }
+            .notes { text-align: center; }
+            .signature-row { position: absolute; left: 24mm; right: 24mm; bottom: 10mm; display: flex; justify-content: space-between; font-size: 8px; }
+            .signature-box { width: 48mm; text-align: center; }
+            .signature-space { height: 22mm; }
+            .signature-name { margin-top: 1.5mm; font-weight: 500; min-height: 4mm; }
+            .page-no { position: absolute; right: 8mm; bottom: 5mm; color: #9ca3af; font-size: 7px; font-weight: 700; }
+          </style>`;
+
+const buildFindingReportModel = (
+  rows: FindingRow[],
+  system: FindingSystemType,
+  month: number,
+  year: number,
+  buildingFilter: string,
+  logoDataUrl: string,
+  reviewedByName: string,
+  approvedByName: string
+): FindingReportModel => {
+  const monthName = REPORT_MONTH_NAMES[month - 1];
+  const printedBuildingText = getPrintedBuildingText(buildingFilter);
+  const systemLabel = getReportSystemLabel(system);
+  const dailyChecklistTitle = getDailyChecklistTitle(system, printedBuildingText);
+  const reportTitle = `Finding Form ${systemLabel} (${monthName}) (${printedBuildingText})`;
+  const findingLogoHtml = logoDataUrl
+    ? `<img src="${escapeHtmlAttribute(logoDataUrl)}" alt="Logo laporan" style="display:block;max-width:100%;max-height:44px;object-fit:contain;" />`
+    : '<span class="logo-text">BDx</span>';
+  const rowChunks = rows.length > 0 ? chunkItems(rows, 18) : [[] as FindingRow[]];
+
+  return { reportTitle, monthName, findingYear: year, printedBuildingText, dailyChecklistTitle, findingLogoHtml, reviewedByName, approvedByName, rowChunks };
+};
+
+const renderFindingReportPages = (model: FindingReportModel, pageOffset = 0, totalPages = model.rowChunks.length) => {
+  const { monthName, findingYear, printedBuildingText, dailyChecklistTitle, findingLogoHtml, reviewedByName, approvedByName, rowChunks } = model;
+
+  return rowChunks.map((chunk, pageIdx) => `
+            <div class="page">
+              <div class="header">
+                <div class="logo">${findingLogoHtml}</div>
+                <div class="title">${escapeHtmlText(dailyChecklistTitle)}</div>
+                <div class="meta">
+                  <div class="meta-row"><div class="meta-label">Location</div><div class="meta-value">: CGK4</div></div>
+                  <div class="meta-row"><div class="meta-label">Date</div><div class="meta-value">: ${escapeHtmlText(monthName)} ${findingYear}</div></div>
+                  <div class="meta-row-full"><div class="meta-label-full">Internal</div></div>
+                </div>
+              </div>
+              <div class="subhead">
+                <div class="info-grid">
+                  <div class="info-label">building</div><div class="info-value">${escapeHtmlText(printedBuildingText)}</div>
+                  <div class="info-label">status</div><div class="info-value">Issue</div>
+                </div>
+                <div class="finding-title">Finding Form</div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width: 11%;">Submission Date</th>
+                    <th style="width: 13%;">Asset Code</th>
+                    <th style="width: 17%;">Asset Name</th>
+                    <th style="width: 13%;">Issue</th>
+                    <th style="width: 11%;">Ticket Number</th>
+                    <th style="width: 27%; text-align: center;">notes</th>
+                    <th style="width: 8%; text-align: center;">Status Issue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${chunk.length === 0
+                    ? '<tr><td colspan="7" style="height: 8mm; font-weight: 500;">There were no issues in this building during this period</td></tr>'
+                    : chunk.map(row => `
+                      <tr>
+                        <td>${escapeHtmlText(formatReportDate(row.submission_date))}</td>
+                        <td>${escapeHtmlText(row.asset_code || '-')}</td>
+                        <td>${escapeHtmlText(row.asset_name || '-')}</td>
+                        <td>${escapeHtmlText(row.issue || '-')}</td>
+                        <td>${escapeHtmlText(row.ticket_number || '-')}</td>
+                        <td class="notes">${escapeHtmlText(row.notes || '-')}</td>
+                        <td>${escapeHtmlText(row.status_issue)}</td>
+                      </tr>
+                    `).join('')
+                  }
+                </tbody>
+              </table>
+              <div class="signature-row">
+                <div class="signature-box">
+                  <div>Reviewed by</div>
+                  <div class="signature-space"></div>
+                  <div>____________________</div>
+                  <div class="signature-name">${escapeHtmlText(reviewedByName || '')}</div>
+                </div>
+                <div class="signature-box">
+                  <div>Approved by</div>
+                  <div class="signature-space"></div>
+                  <div>____________________</div>
+                  <div class="signature-name">${escapeHtmlText(approvedByName || '')}</div>
+                </div>
+              </div>
+              <div class="page-no">Page ${pageOffset + pageIdx + 1} of ${totalPages}</div>
+            </div>
+          `).join('');
+};
+
+// Data laporan bulanan sudah diurutkan server per asset_code lalu id. Sort stabil per tanggal
+// menghasilkan urutan (submission_date, asset_code, id) = urutan query "Muat Finding", sehingga
+// status otomatis & urutan baris Finding Form sama persis dengan cetak Finding Form biasa.
+const deriveFindingRowsFromLogs = (
+  logs: MonthlyLogRow[],
+  system: FindingSystemType,
+  manualStatuses: Record<string, FindingStatus>,
+  expectedCheckpoints: string[]
+) => {
+  const chronological = [...logs].sort((a, b) => (a.submission_date < b.submission_date ? -1 : a.submission_date > b.submission_date ? 1 : 0));
+  return buildFindingRows(
+    chronological.filter(row => row.status === 'Issue'),
+    system,
+    buildAutoFindingStatuses(chronological),
+    manualStatuses,
+    expectedCheckpoints
+  );
+};
+
+interface ReportBundle {
+  building: string;
+  title: string;
+  monthlyPagesHtml: string;
+  monthlyPageCount: number;
+  findingPagesHtml: string | null;
+  findingPageCount: number;
+}
+
+const REPORT_LOADING_HTML = `<html><head><title>Menyiapkan laporan...</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f4f6;font-family:Arial,sans-serif;color:#0f172a;"><div style="background:#fff;border-radius:16px;padding:28px 40px;box-shadow:0 12px 32px rgba(15,23,42,.12);text-align:center;"><div style="font-size:18px;font-weight:900;color:#00005C;">Menyiapkan laporan...</div><div id="rb-progress" style="margin-top:8px;font-size:13px;color:#475569;">Mengambil data dari server</div></div></body></html>`;
+
+// Finding Form punya CSS sendiri yang bentrok dengan Tailwind/CSS laporan bulanan. Halamannya
+// dirender di dalam Shadow DOM supaya gayanya terisolasi dan hasil cetaknya sama dengan cetak satuan.
+const FINDING_SHADOW_HOST_STYLE = '<style>:host { all: initial; display: block; font-family: Arial, sans-serif; color: #111827; } @media print { :host { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }</style>';
+
+const REPORT_BUNDLE_STYLE = `<style>
+            .rb-toolbar { position: sticky; top: 0; z-index: 50; width: 297mm; margin: 0 auto; padding-top: 8mm; font-family: Arial, sans-serif; color: #0f172a; }
+            .rb-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); padding: 16px 20px; }
+            .rb-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+            .rb-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; }
+            .rb-heading { margin-top: 2px; font-size: 18px; font-weight: 900; color: #00005C; }
+            .rb-sub { margin-top: 2px; font-size: 12px; color: #475569; }
+            .rb-btn { border: 0; border-radius: 12px; font-family: inherit; font-weight: 800; cursor: pointer; }
+            .rb-btn:disabled { opacity: 0.5; cursor: wait; }
+            .rb-btn-primary { background: #00005C; color: #ffffff; padding: 12px 20px; font-size: 13px; white-space: nowrap; }
+            .rb-btn-small { background: #e0e7ff; color: #00005C; padding: 6px 12px; font-size: 12px; white-space: nowrap; }
+            .rb-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; max-height: 92px; overflow-y: auto; }
+            .rb-item { display: flex; align-items: center; gap: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 4px 4px 12px; font-size: 12px; }
+            .rb-item-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #0f172a; cursor: pointer; }
+            .rb-item-name:hover { text-decoration: underline; }
+            .rb-item-pages { color: #64748b; }
+            .rb-status { display: block; margin-top: 12px; font-size: 12px; color: #475569; }
+            .rb-note { margin-top: 6px; font-size: 12px; color: #b45309; }
+            .rb-bundle { scroll-margin-top: 190px; }
+            .rb-bundle-label { width: 297mm; margin: 12mm auto 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: Arial, sans-serif; font-size: 13px; color: #0f172a; }
+            .rb-bundle-index { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #00005C; color: #ffffff; font-size: 11px; font-weight: 800; }
+            .rb-bundle-meta { margin-left: 6px; color: #64748b; }
+            @media print {
+              .rb-toolbar, .rb-bundle-label, .rb-print-hidden { display: none !important; }
+              body:not(.rb-solo) .rb-bundle + .rb-bundle { break-before: page; }
+            }
+          </style>`;
+
+// Skrip di jendela cetak: memasang Shadow DOM Finding Form, lalu tombol cetak per gedung.
+// Saat satu gedung dicetak, gedung lain disembunyikan dan judul dokumen diganti sehingga
+// "Save as PDF" otomatis memberi nama file sesuai gedung.
+const REPORT_BUNDLE_SCRIPT = `<script>
+(function () {
+  var hosts = document.querySelectorAll('.rb-finding-host');
+  for (var h = 0; h < hosts.length; h++) {
+    var tpl = hosts[h].querySelector('template');
+    if (tpl && !hosts[h].shadowRoot) hosts[h].attachShadow({ mode: 'open' }).appendChild(tpl.content.cloneNode(true));
+  }
+  var bundles = Array.prototype.slice.call(document.querySelectorAll('.rb-bundle'));
+  var baseTitle = document.title;
+  var busy = false;
+  var statusEl = document.getElementById('rb-status');
+  function setStatus(text) { if (statusEl) statusEl.textContent = text; }
+  function setButtonsDisabled(disabled) {
+    var buttons = document.querySelectorAll('[data-rb-print], [data-rb-print-all]');
+    for (var i = 0; i < buttons.length; i++) buttons[i].disabled = disabled;
+  }
+  function printBundle(index, done) {
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      window.removeEventListener('afterprint', finish);
+      for (var i = 0; i < bundles.length; i++) bundles[i].classList.remove('rb-print-hidden');
+      document.body.classList.remove('rb-solo');
+      document.title = baseTitle;
+      setTimeout(done, 400);
+    }
+    for (var i = 0; i < bundles.length; i++) bundles[i].classList.toggle('rb-print-hidden', i !== index);
+    document.body.classList.add('rb-solo');
+    document.title = bundles[index].getAttribute('data-rb-title') || baseTitle;
+    window.addEventListener('afterprint', finish);
+    window.print();
+    setTimeout(finish, 1000);
+  }
+  function run(indexes) {
+    if (busy || !indexes.length) return;
+    busy = true;
+    setButtonsDisabled(true);
+    var position = 0;
+    (function next() {
+      if (position >= indexes.length) {
+        busy = false;
+        setButtonsDisabled(false);
+        setStatus(indexes.length > 1 ? 'Selesai: dialog cetak sudah dibuka untuk ' + indexes.length + ' gedung.' : 'Selesai.');
+        return;
+      }
+      var index = indexes[position++];
+      setStatus('Mencetak ' + position + ' dari ' + indexes.length + ': ' + bundles[index].getAttribute('data-rb-building'));
+      printBundle(index, next);
+    })();
+  }
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var jump = target.closest('[data-rb-jump]');
+    if (jump) {
+      var bundle = bundles[Number(jump.getAttribute('data-rb-jump'))];
+      if (bundle) bundle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var single = target.closest('[data-rb-print]');
+    if (single) { run([Number(single.getAttribute('data-rb-print'))]); return; }
+    if (target.closest('[data-rb-print-all]')) run(bundles.map(function (_, i) { return i; }));
+  });
+})();
+</script>`;
+
+const describeBundlePages = (bundle: ReportBundle) => bundle.findingPagesHtml === null
+  ? `${bundle.monthlyPageCount} hal.`
+  : `${bundle.monthlyPageCount} hal. laporan + ${bundle.findingPageCount} hal. Finding Form`;
+
+const buildReportBundleDocument = ({ documentTitle, heading, bundles, notes, includeFinding }: {
+  documentTitle: string;
+  heading: string;
+  bundles: ReportBundle[];
+  notes: string[];
+  includeFinding: boolean;
+}) => {
+  const isMulti = bundles.length > 1;
+  const toolbarHtml = isMulti ? `
+          <div class="no-print rb-toolbar">
+            <div class="rb-panel">
+              <div class="rb-panel-head">
+                <div>
+                  <div class="rb-eyebrow">Export per gedung</div>
+                  <div class="rb-heading">${escapeHtmlText(heading)}</div>
+                  <div class="rb-sub">${bundles.length} gedung &middot; ${includeFinding ? 'Finding Form ada di akhir laporan setiap gedung' : 'Tanpa Finding Form'}</div>
+                </div>
+                <button type="button" class="rb-btn rb-btn-primary" data-rb-print-all>CETAK SEMUA GEDUNG (${bundles.length} PDF)</button>
+              </div>
+              <div class="rb-list">
+                ${bundles.map((bundle, i) => `<div class="rb-item"><button type="button" class="rb-item-name" data-rb-jump="${i}">${escapeHtmlText(bundle.building)}</button><span class="rb-item-pages">${bundle.monthlyPageCount + bundle.findingPageCount} hal.</span><button type="button" class="rb-btn rb-btn-small" data-rb-print="${i}">Cetak</button></div>`).join('')}
+              </div>
+              <span id="rb-status" class="rb-status" role="status">Dialog cetak terbuka untuk tiap gedung secara berurutan. Pilih &quot;Save as PDF&quot;; nama file otomatis sesuai gedung.</span>
+              ${notes.map(note => `<div class="rb-note">${escapeHtmlText(note)}</div>`).join('')}
+            </div>
+          </div>` : '';
+
+  const bundlesHtml = bundles.map((bundle, i) => {
+    const labelHtml = isMulti
+      ? `<div class="no-print rb-bundle-label"><div><span class="rb-bundle-index">${i + 1}/${bundles.length}</span><b>${escapeHtmlText(bundle.building)}</b><span class="rb-bundle-meta">${describeBundlePages(bundle)}</span></div><button type="button" class="rb-btn rb-btn-small" data-rb-print="${i}">Cetak PDF gedung ini</button></div>`
+      : '';
+    const findingHtml = bundle.findingPagesHtml === null
+      ? ''
+      : `<div class="rb-finding-host"><template>${FINDING_SHADOW_HOST_STYLE}${FINDING_REPORT_STYLE}<div class="rb-finding-pages">${bundle.findingPagesHtml}</div></template></div>`;
+    return `
+          <section class="rb-bundle" id="rb-bundle-${i}" data-rb-title="${escapeHtmlAttribute(bundle.title)}" data-rb-building="${escapeHtmlAttribute(bundle.building)}">${labelHtml}${bundle.monthlyPagesHtml}${findingHtml}</section>`;
+  }).join('');
+
+  const singlePrintButton = isMulti
+    ? ''
+    : '<div class="fixed bottom-6 right-6 no-print"><button onclick="window.print()" class="bg-[#00005C] text-white px-10 py-4 rounded-2xl font-black shadow-2xl scale-110">CETAK PDF A4</button></div>';
+
+  return `
+      <html>
+        <head>
+          <title>${escapeHtmlText(documentTitle)}</title>
+          ${MONTHLY_REPORT_HEAD_ASSETS}
+          ${REPORT_BUNDLE_STYLE}
+        </head>
+        <body>${toolbarHtml}${bundlesHtml}
+          ${singlePrintButton}
+          ${REPORT_BUNDLE_SCRIPT}
+        </body>
+      </html>
+    `;
+};
+
 export default function AdminDashboard({ currentUser, checklistTypes }: AdminDashboardProps) {
   const [adminView, setAdminView] = useState<'users' | 'items' | 'data' | 'reports'>('users');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -207,7 +741,11 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   });
 
   // State untuk Loading PDF
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState<'cctv' | 'access' | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<string | null>(null);
+  // Gabungkan Finding Form di akhir laporan bulanan (default aktif, disimpan di browser)
+  const [includeFindingInReport, setIncludeFindingInReport] = useState(() => (
+    typeof window === 'undefined' || window.localStorage.getItem(INCLUDE_FINDING_STORAGE_KEY) !== '0'
+  ));
   
   // State Add User
   const [showAddUserModal, setShowAddUserModal] = useState(false);
@@ -495,15 +1033,7 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
       return;
     }
 
-    const monthName = REPORT_MONTH_NAMES[findingMonth - 1];
-    const printedBuildingText = getPrintedBuildingText(findingBuilding);
-    const systemLabel = getReportSystemLabel(findingType);
-    const dailyChecklistTitle = getDailyChecklistTitle(findingType, printedBuildingText);
-    const reportTitle = `Finding Form ${systemLabel} (${monthName}) (${printedBuildingText})`;
-    const findingLogoHtml = reportLogoDataUrl
-      ? `<img src="${escapeHtmlAttribute(reportLogoDataUrl)}" alt="Logo laporan" style="display:block;max-width:100%;max-height:44px;object-fit:contain;" />`
-      : '<span class="logo-text">BDx</span>';
-    const rowChunks = findingRows.length > 0 ? chunkItems(findingRows, 18) : [[] as FindingRow[]];
+    const findingModel = buildFindingReportModel(findingRows, findingType, findingMonth, findingYear, findingBuilding, reportLogoDataUrl, reviewedByName, approvedByName);
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -511,111 +1041,11 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
     printWindow.document.write(`
       <html>
         <head>
-          <title>${escapeHtmlText(reportTitle)}</title>
-          <style>
-            @media print {
-              .no-print { display: none; }
-              @page { size: A4 landscape; margin: 0; }
-              body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-              .page { margin: 0 !important; box-shadow: none !important; page-break-after: always; }
-              .page:last-child { page-break-after: auto; }
-            }
-            body { margin: 0; padding: 0; background: #f3f4f6; font-family: Arial, sans-serif; color: #111827; }
-            .page { width: 297mm; height: 209mm; padding: 10mm; margin: 10mm auto; background: white; box-sizing: border-box; position: relative; }
-            .header { display: grid; grid-template-columns: 15% 65% 20%; border: 1px solid #111827; min-height: 16mm; }
-            .logo { display: flex; align-items: center; justify-content: center; border-right: 1px solid #111827; padding: 2mm; }
-            .logo-text { font-size: 30px; line-height: 1; font-weight: 900; color: #1f2a44; letter-spacing: -2px; }
-            .title { display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #111827; }
-            .meta { border-left: 1px solid #111827; font-size: 7px; }
-            .meta-row { display: grid; grid-template-columns: 35% 65%; min-height: 5.3mm; border-bottom: 1px solid #111827; }
-            .meta-row:last-child { border-bottom: none; }
-            .meta-row-full { display: flex; align-items: center; min-height: 5.3mm; border-bottom: none; }
-            .meta-label { padding: 1mm; font-weight: 700; border-right: 1px solid #111827; }
-            .meta-value { padding: 1mm; }
-            .meta-label-full { padding: 1mm; font-weight: 700; }
-            .subhead { display: grid; grid-template-columns: 74mm 1fr; column-gap: 5mm; margin: 2mm 0 2mm; align-items: center; }
-            .info-grid { display: grid; grid-template-columns: 35mm 39mm; font-size: 8px; line-height: 1.2; border: 1px solid #111827; }
-            .info-label { background: #e5e7eb; padding: 2mm; border-right: 1px solid #111827; border-bottom: 1px solid #111827; display: flex; align-items: center; }
-            .info-value { padding: 2mm; border-bottom: 1px solid #111827; display: flex; align-items: center; }
-            .info-grid div:nth-last-child(-n+2) { border-bottom: none; }
-            .finding-title { font-size: 19px; color: #4b5563; font-weight: 500; text-align: left; }
-            table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-            th, td { border: 1px solid #374151; padding: 1.2mm; font-size: 7px; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
-            th { background: #e5e7eb; text-align: left; font-weight: 500; }
-            td { text-align: center; }
-            .notes { text-align: center; }
-            .signature-row { position: absolute; left: 24mm; right: 24mm; bottom: 10mm; display: flex; justify-content: space-between; font-size: 8px; }
-            .signature-box { width: 48mm; text-align: center; }
-            .signature-space { height: 22mm; }
-            .signature-name { margin-top: 1.5mm; font-weight: 500; min-height: 4mm; }
-            .page-no { position: absolute; right: 8mm; bottom: 5mm; color: #9ca3af; font-size: 7px; font-weight: 700; }
-          </style>
+          <title>${escapeHtmlText(findingModel.reportTitle)}</title>
+          ${FINDING_REPORT_STYLE}
         </head>
         <body>
-          ${rowChunks.map((chunk, pageIdx) => `
-            <div class="page">
-              <div class="header">
-                <div class="logo">${findingLogoHtml}</div>
-                <div class="title">${escapeHtmlText(dailyChecklistTitle)}</div>
-                <div class="meta">
-                  <div class="meta-row"><div class="meta-label">Location</div><div class="meta-value">: CGK4</div></div>
-                  <div class="meta-row"><div class="meta-label">Date</div><div class="meta-value">: ${escapeHtmlText(monthName)} ${findingYear}</div></div>
-                  <div class="meta-row-full"><div class="meta-label-full">Internal</div></div>
-                </div>
-              </div>
-              <div class="subhead">
-                <div class="info-grid">
-                  <div class="info-label">building</div><div class="info-value">${escapeHtmlText(printedBuildingText)}</div>
-                  <div class="info-label">status</div><div class="info-value">Issue</div>
-                </div>
-                <div class="finding-title">Finding Form</div>
-              </div>
-              <table>
-                <thead>
-                  <tr>
-                    <th style="width: 11%;">Submission Date</th>
-                    <th style="width: 13%;">Asset Code</th>
-                    <th style="width: 17%;">Asset Name</th>
-                    <th style="width: 13%;">Issue</th>
-                    <th style="width: 11%;">Ticket Number</th>
-                    <th style="width: 27%; text-align: center;">notes</th>
-                    <th style="width: 8%; text-align: center;">Status Issue</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${chunk.length === 0
-                    ? '<tr><td colspan="7" style="height: 8mm; font-weight: 500;">There were no issues in this building during this period</td></tr>'
-                    : chunk.map(row => `
-                      <tr>
-                        <td>${escapeHtmlText(formatReportDate(row.submission_date))}</td>
-                        <td>${escapeHtmlText(row.asset_code || '-')}</td>
-                        <td>${escapeHtmlText(row.asset_name || '-')}</td>
-                        <td>${escapeHtmlText(row.issue || '-')}</td>
-                        <td>${escapeHtmlText(row.ticket_number || '-')}</td>
-                        <td class="notes">${escapeHtmlText(row.notes || '-')}</td>
-                        <td>${escapeHtmlText(row.status_issue)}</td>
-                      </tr>
-                    `).join('')
-                  }
-                </tbody>
-              </table>
-              <div class="signature-row">
-                <div class="signature-box">
-                  <div>Reviewed by</div>
-                  <div class="signature-space"></div>
-                  <div>____________________</div>
-                  <div class="signature-name">${escapeHtmlText(reviewedByName || '')}</div>
-                </div>
-                <div class="signature-box">
-                  <div>Approved by</div>
-                  <div class="signature-space"></div>
-                  <div>____________________</div>
-                  <div class="signature-name">${escapeHtmlText(approvedByName || '')}</div>
-                </div>
-              </div>
-              <div class="page-no">Page ${pageIdx + 1} of ${rowChunks.length}</div>
-            </div>
-          `).join('')}
+          ${renderFindingReportPages(findingModel)}
           <div class="no-print" style="position: fixed; right: 24px; bottom: 24px;">
             <button onclick="window.print()" style="background:#00005C;color:white;border:0;border-radius:14px;padding:16px 36px;font-weight:900;box-shadow:0 18px 45px rgba(15,23,42,.3);cursor:pointer;">CETAK PDF A4</button>
           </div>
@@ -626,48 +1056,13 @@ export default function AdminDashboard({ currentUser, checklistTypes }: AdminDas
   };
 
 const generateMonthlyReport = async (month: number, year: number, type: 'cctv' | 'access', buildingFilter: string) => {
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month, 0).getDate(); 
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
-    const tableName = type === 'cctv' ? 'logs' : 'logs_ac';
-
-    let allData: any[] = []; let hasMore = true; let from = 0; const step = 1000;
-    while (hasMore) {
-      let query = supabase.from(tableName).select('*').gte('submission_date', startDate).lte('submission_date', endDate).order('asset_code', { ascending: true }).order('id', { ascending: true }).range(from, from + step - 1);
-      if (buildingFilter !== 'all') query = query.eq('building', buildingFilter);
-      const { data, error } = await query;
-      if (error) { alert("Gagal narik data: " + error.message); return; }
-      if (data && data.length > 0) { allData = [...allData, ...data]; from += step; if (data.length < step) hasMore = false; } else { hasMore = false; }
-    }
+    let allData: MonthlyLogRow[];
+    try {
+      allData = await fetchMonthlyLogs(type, month, year, buildingFilter);
+    } catch (err: unknown) { alert("Gagal narik data: " + getErrorMessage(err)); return; }
     if (allData.length === 0) { alert(`Data kosong!`); return; }
 
-    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const monthName = monthNames[month - 1];
-    const printedBuildingText = buildingFilter === 'all' ? 'ALL BUILDINGS' : buildingFilter.toUpperCase();
-    const reportSystemLabel = getReportSystemLabel(type);
-    const reportDocumentTitle = `Laporan ${reportSystemLabel} (${monthName}) (${printedBuildingText})`;
-    const reportLogoHtml = reportLogoDataUrl
-      ? `<img src="${escapeHtmlAttribute(reportLogoDataUrl)}" alt="Logo laporan" style="display: block; max-width: 100%; max-height: 48px; object-fit: contain;" />`
-      : '<span class="text-4xl font-black text-blue-900 tracking-tighter">BDx</span>';
-    const reportDays = Array.from({ length: lastDay }, (_, i) => i + 1);
-    const dayColumnWidth = `${(70 / lastDay).toFixed(3)}%`;
-
-    const assetsMap: Record<string, any> = {}; const allCheckpoints = new Set<string>(); const dailyInitials: Record<number, string> = {};
-    allData.forEach(row => {
-      const day = parseInt(row.submission_date.split('-')[2]); const key = `${row.asset_code}-${row.checkpoint}`;
-      allCheckpoints.add(row.checkpoint);
-      if (!dailyInitials[day] && row.inspector_name) dailyInitials[day] = row.inspector_name.substring(0, 3).toUpperCase();
-      if (!assetsMap[key]) assetsMap[key] = { code: row.asset_code, name: row.asset_name, cp: row.checkpoint, days: {} };
-      assetsMap[key].days[day] = row.status === 'OK' ? '✓' : (row.status === 'Issue' ? 'X' : '-');
-    });
-
-    const uniqueAssetCodes = Array.from(new Set(allData.map(r => r.asset_code)));
-    const sortedCheckpoints = Array.from(allCheckpoints).sort();
- const chunkArray = (arr: any[], size: number) => Array.from({ length: Math.ceil(arr.length / size) }, (v, i) => arr.slice(i * size, i * size + size));
-    
-    // Tentukan jumlah aset per halaman berdasarkan tipenya
-    const itemsPerPage = type === 'access' ? 21 : 10; 
-    const assetChunks = chunkArray(uniqueAssetCodes, itemsPerPage);
+    const monthlyModel = buildMonthlyReportModel(allData, month, year, type, buildingFilter, reportLogoDataUrl);
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -675,109 +1070,166 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
     printWindow.document.write(`
       <html>
         <head>
-          <title>${escapeHtmlText(reportDocumentTitle)}</title>
-          <script src="https://cdn.tailwindcss.com"></script>
-         <style>
-            @media print { 
-              .no-print { display: none; } 
-              @page { size: A4 landscape; margin: 0; } 
-              body { -webkit-print-color-adjust: exact; margin: 0; padding: 0; }
-              .page-container { 
-                margin: 0 !important; 
-                box-shadow: none !important; 
-                border: none !important; 
-                page-break-after: always; 
-              }
-              /* Mencegah halaman kosong di paling akhir */
-              .page-container:last-child {
-                page-break-after: auto;
-              }
-            } 
-            body { font-family: Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 0; } 
-            table { border-collapse: collapse; width: 100%; table-layout: fixed; } 
-           /* Style dasar untuk semua tabel */
-td, th { 
-  border: 1px solid black; 
-  font-size: 7px; 
-  text-align: center; 
-  overflow: hidden; 
-} 
-
-/* Khusus untuk tabel Access: Kunci tinggi barisnya */
-.table-access td, .table-access th {
-  height: 24px;
-  line-height: 1.1;
-}
-            .vertical-text { writing-mode: vertical-rl; transform: rotate(180deg); margin: auto; padding: 2px 0;} 
-            .bg-header { background-color: #e5e7eb !important; } 
-            .page-container { 
-              background: white; 
-              width: 297mm; 
-              height: 209mm; /* Dikurangi 1mm biar aman dari tumpah */
-              padding: 10mm; 
-              margin: 10mm auto; 
-              position: relative; 
-              box-sizing: border-box; /* KUNCI RAHASIA: Memaksa padding tetap di dalam 209mm */
-            } 
-          </style>
+          <title>${escapeHtmlText(monthlyModel.reportDocumentTitle)}</title>
+          ${MONTHLY_REPORT_HEAD_ASSETS}
         </head>
         <body>
-          ${assetChunks.map((chunk, pageIdx) => `
-            <div class="page-container page-break shadow-xl border border-gray-300">
-              <div class="flex border border-black mb-1">
-                <div class="w-[15%] p-2 flex items-center justify-center border-r border-black">${reportLogoHtml}</div>
-                <div class="w-[65%] p-2 flex items-center justify-center font-bold text-lg border-r border-black text-center">Daily Checklist ${escapeHtmlText(reportSystemLabel)}</div>
-                <div class="w-[20%] flex flex-col text-[8px]">
-                  <div class="flex flex-1 border-b border-black">
-                    <div class="w-[35%] px-2 flex items-center font-bold border-r border-black">Location</div>
-                    <div class="w-[65%] px-2 flex items-center">: CGK4</div>
-                  </div>
-                  <div class="flex flex-1 border-b border-black">
-                    <div class="w-[35%] px-2 flex items-center font-bold border-r border-black">Date</div>
-                    <div class="w-[65%] px-2 flex items-center">: ${monthName} ${year}</div>
-                  </div>
-                  <div class="px-2 flex items-center flex-1">Internal</div>
-                </div>
-              </div>
-              <div class="text-[9px] mb-1 font-bold">Building : &nbsp;&nbsp;&nbsp;&nbsp;${printedBuildingText}</div>
-              <table class="${type === 'access' ? 'table-access' : ''}">
-                <thead>
-                  <tr class="bg-header font-bold"><th rowspan="3" class="w-[8%]">Asset Code</th><th rowspan="3" class="w-[12%]">Asset Name</th><th rowspan="3" class="w-[10%]">Checkpoint</th><th colspan="${lastDay}" class="py-1">Date & Initial</th></tr>
-                  <tr class="bg-header font-bold">${reportDays.map(day => `<th style="width: ${dayColumnWidth};">${String(day).padStart(2, '0')}</th>`).join('')}</tr>
-                  <tr class="bg-header font-bold h-8">${reportDays.map(day => { const init = dailyInitials[day] || ''; return `<th><div class="vertical-text">${init}</div></th>`; }).join('')}</tr>
-                </thead>
-                <tbody>
-                  ${chunk.map((code: any) => {
-                    return sortedCheckpoints.map((cp, cpIdx) => {
-                      const entry = assetsMap[`${code}-${cp}`] || { days: {} }; const isLast = cpIdx === sortedCheckpoints.length - 1; const rBorder = isLast ? 'border-b-1 border-black' : '';
-                      return `<tr>${cpIdx === 0 ? `<td rowspan="${sortedCheckpoints.length}" class="font-bold border-b-1 border-black">${code}</td><td rowspan="${sortedCheckpoints.length}" class="text-left px-1 border-b-1 border-black font-medium">${entry.name || '---'}</td>` : ''}<td class="text-left px-1 ${rBorder}">${cp}</td>${reportDays.map(day => `<td class="${rBorder} font-bold text-gray-700">${entry.days[day] || '-'}</td>`).join('')}</tr>`;
-                    }).join('');
-                  }).join('')}
-                </tbody>
-              </table>
-              <div style="position: absolute; bottom: 10mm; right: 10mm;" class="text-right text-[9px] font-bold">
-  <p class="text-gray-400">Page ${pageIdx + 1} of ${assetChunks.length}</p>
-</div>
-            </div>
-          `).join('')}
+          ${renderMonthlyReportPages(monthlyModel)}
           <div class="fixed bottom-6 right-6 no-print"><button onclick="window.print()" class="bg-[#00005C] text-white px-10 py-4 rounded-2xl font-black shadow-2xl scale-110">CETAK PDF A4</button></div>
         </body>
       </html>
     `); printWindow.document.close();
   };
+
+  // Laporan bulanan + Finding Form dalam 1 dokumen (Finding Form di halaman terakhir), bisa
+  // untuk satu pilihan gedung atau semua gedung sekaligus dengan 1 PDF per gedung.
+  const generateReportBundle = async ({ month, year, type, buildingFilter, perBuilding, includeFinding }: {
+    month: number;
+    year: number;
+    type: FindingSystemType;
+    buildingFilter: string;
+    perBuilding: boolean;
+    includeFinding: boolean;
+  }) => {
+    // Jendela dibuka langsung saat klik (sebelum menunggu data) agar tidak diblokir pop-up blocker.
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Pop-up diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.');
+      return;
+    }
+    printWindow.document.write(REPORT_LOADING_HTML);
+    printWindow.document.close();
+    const showProgress = (text: string) => {
+      if (printWindow.closed) return;
+      const progressEl = printWindow.document.getElementById('rb-progress');
+      if (progressEl) progressEl.textContent = text;
+    };
+
+    let allData: MonthlyLogRow[];
+    try {
+      allData = await fetchMonthlyLogs(type, month, year, buildingFilter, count => showProgress(`Mengambil data... ${count.toLocaleString('id-ID')} baris`));
+    } catch (err: unknown) {
+      printWindow.close();
+      alert('Gagal narik data: ' + getErrorMessage(err));
+      return;
+    }
+    if (printWindow.closed) return;
+    if (allData.length === 0) {
+      printWindow.close();
+      alert('Data kosong!');
+      return;
+    }
+
+    showProgress('Menyusun halaman...');
+    const monthName = REPORT_MONTH_NAMES[month - 1];
+    const systemLabel = getReportSystemLabel(type);
+    const expectedIssueCheckpoints = checklistTypes.find(item => item.id === type)?.checkpoints || DEFAULT_FINDING_ISSUES[type];
+    const groups: { building: string; rows: MonthlyLogRow[] }[] = [];
+    const notes: string[] = [];
+
+    if (perBuilding) {
+      const rowsByBuilding = new Map<string, MonthlyLogRow[]>();
+      let rowsWithoutBuilding = 0;
+      allData.forEach(row => {
+        if (!row.building) { rowsWithoutBuilding += 1; return; }
+        const buildingRows = rowsByBuilding.get(row.building);
+        if (buildingRows) buildingRows.push(row); else rowsByBuilding.set(row.building, [row]);
+      });
+      const knownBuildings = type === 'cctv' ? cctvBuildings : accessBuildings;
+      const orderedBuildings = [
+        ...knownBuildings.filter(b => rowsByBuilding.has(b)),
+        ...Array.from(rowsByBuilding.keys()).filter(b => !knownBuildings.includes(b)).sort(),
+      ];
+      orderedBuildings.forEach(b => groups.push({ building: b, rows: rowsByBuilding.get(b) || [] }));
+
+      const buildingsWithoutData = knownBuildings.filter(b => !rowsByBuilding.has(b));
+      if (buildingsWithoutData.length > 0) notes.push(`Tidak ada data ${monthName} ${year}, tidak dicetak: ${buildingsWithoutData.join(', ')}`);
+      if (rowsWithoutBuilding > 0) notes.push(`${rowsWithoutBuilding} baris data tanpa nama gedung tidak ikut dicetak.`);
+    } else {
+      groups.push({ building: buildingFilter, rows: allData });
+    }
+
+    if (groups.length === 0) {
+      printWindow.close();
+      alert('Data kosong!');
+      return;
+    }
+
+    const bundles: ReportBundle[] = groups.map(group => {
+      const monthlyModel = buildMonthlyReportModel(group.rows, month, year, type, group.building, reportLogoDataUrl);
+      const findingModel = includeFinding
+        ? buildFindingReportModel(
+          deriveFindingRowsFromLogs(group.rows, type, findingStatuses, expectedIssueCheckpoints),
+          type, month, year, group.building, reportLogoDataUrl, reviewedByName, approvedByName
+        )
+        : null;
+      const monthlyPageCount = monthlyModel.assetChunks.length;
+      const findingPageCount = findingModel ? findingModel.rowChunks.length : 0;
+      const totalPages = monthlyPageCount + findingPageCount;
+
+      return {
+        building: group.building === 'all' ? 'Semua Gedung' : group.building,
+        title: includeFinding
+          ? `Laporan & Finding Form ${systemLabel} (${monthName}) (${monthlyModel.printedBuildingText})`
+          : monthlyModel.reportDocumentTitle,
+        monthlyPagesHtml: renderMonthlyReportPages(monthlyModel, 0, totalPages),
+        monthlyPageCount,
+        findingPagesHtml: findingModel ? renderFindingReportPages(findingModel, monthlyPageCount, totalPages) : null,
+        findingPageCount,
+      };
+    });
+
+    const documentHtml = buildReportBundleDocument({
+      documentTitle: bundles.length === 1 ? bundles[0].title : `Laporan ${systemLabel} (${monthName}) (Per Gedung)`,
+      heading: `Laporan ${systemLabel} \u00b7 ${monthName} ${year}`,
+      bundles,
+      notes,
+      includeFinding,
+    });
+
+    if (printWindow.closed) return;
+    printWindow.document.open();
+    printWindow.document.write(documentHtml);
+    printWindow.document.close();
+  };
+
 // Fungsi jembatan untuk handle tombol klik dan animasi loading
-  const handleGeneratePdfClick = async (type: 'cctv' | 'access') => {
-    setIsGeneratingPdf(type); // Nyalakan loading untuk tombol ini
-    
+  const handleGeneratePdfClick = async (type: 'cctv' | 'access', mode: 'selected' | 'per-building' = 'selected') => {
     // Ambil nilai dari inputan HTML
     const month = parseInt((document.getElementById(`month-${type}`) as HTMLSelectElement).value);
     const year = parseInt((document.getElementById(`year-${type}`) as HTMLInputElement).value);
     const building = (document.getElementById(`bldg-${type}`) as HTMLSelectElement).value;
 
-    // Tunggu proses narik data ribuan baris selesai
-    await generateMonthlyReport(month, year, type, building);
-    
-    setIsGeneratingPdf(null); // Matikan loading
+    if (mode === 'selected' && !includeFindingInReport) {
+      setIsGeneratingPdf(type); // Nyalakan loading untuk tombol ini
+      // Tunggu proses narik data ribuan baris selesai
+      await generateMonthlyReport(month, year, type, building);
+      setIsGeneratingPdf(null); // Matikan loading
+      return;
+    }
+
+    setIsGeneratingPdf(mode === 'per-building' ? `${type}:per-building` : type);
+    try {
+      await generateReportBundle({
+        month,
+        year,
+        type,
+        buildingFilter: mode === 'per-building' ? 'all' : building,
+        perBuilding: mode === 'per-building',
+        includeFinding: includeFindingInReport,
+      });
+    } finally {
+      setIsGeneratingPdf(null);
+    }
+  };
+
+  const handleIncludeFindingChange = (checked: boolean) => {
+    setIncludeFindingInReport(checked);
+    try {
+      window.localStorage.setItem(INCLUDE_FINDING_STORAGE_KEY, checked ? '1' : '0');
+    } catch {
+      // Preferensi tetap berlaku untuk sesi ini.
+    }
   };
   return (
     <div className="relative min-h-[80vh] flex flex-col md:flex-row bg-slate-50 rounded-3xl overflow-hidden shadow-xl border border-slate-100">
@@ -902,7 +1354,19 @@ td, th {
   ))}
 </select>
                   <div className="flex gap-2"><select id={`month-${type}`} defaultValue={defaultReportPeriod.month} className="flex-1 bg-slate-50 p-3 rounded-xl font-bold">{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select><input id={`year-${type}`} type="number" defaultValue={defaultReportPeriod.year} className="w-24 bg-slate-50 p-3 rounded-xl font-bold" /></div>
-<button 
+                  <label className="flex items-start gap-3 bg-slate-50 p-3 rounded-xl cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeFindingInReport}
+                      onChange={(e) => handleIncludeFindingChange(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#00005C]"
+                    />
+                    <span className="text-xs font-bold text-slate-600 leading-snug">
+                      Gabungkan Finding Form di akhir laporan
+                      <span className="block font-medium text-slate-400">Laporan + Finding Form dalam 1 PDF</span>
+                    </span>
+                  </label>
+<button
   onClick={() => handleGeneratePdfClick(type as 'cctv' | 'access')} 
   disabled={isGeneratingPdf !== null}
   className={`w-full text-white p-4 rounded-xl font-bold flex justify-center items-center gap-2 transition-all ${
@@ -926,7 +1390,25 @@ td, th {
       GENERATE PDF
     </>
   )}
-</button>                </div>
+</button>
+                  <button
+                    onClick={() => handleGeneratePdfClick(type as 'cctv' | 'access', 'per-building')}
+                    disabled={isGeneratingPdf !== null}
+                    title="Export semua gedung sekaligus, hasilnya 1 PDF untuk setiap gedung"
+                    className={`w-full p-3 rounded-xl font-bold text-sm flex justify-center items-center gap-2 border-2 transition-all ${
+                      isGeneratingPdf === `${type}:per-building`
+                        ? 'border-slate-300 text-slate-400 cursor-wait'
+                        : isGeneratingPdf !== null
+                          ? 'border-slate-200 text-slate-300 cursor-not-allowed'
+                          : type === 'cctv'
+                            ? 'border-[#00005C] text-[#00005C] hover:bg-blue-50'
+                            : 'border-emerald-600 text-emerald-700 hover:bg-emerald-50'
+                    }`}
+                  >
+                    {isGeneratingPdf === `${type}:per-building` ? <Loader2 size={18} className="animate-spin" /> : <Files size={18} />}
+                    {isGeneratingPdf === `${type}:per-building` ? 'MENYIAPKAN SEMUA GEDUNG...' : 'SEMUA GEDUNG · PDF PER GEDUNG'}
+                  </button>
+                </div>
               ))}
             </div>
             <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-6 max-w-6xl">
