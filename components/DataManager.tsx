@@ -2,13 +2,24 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Search, Edit, Trash2, Plus, X, Loader2, Database, HardDrive, Calendar, ChevronLeft, ChevronRight, Filter, RefreshCw } from 'lucide-react';
+import { Search, Edit, Trash2, Plus, X, Loader2, Database, HardDrive, Calendar, ChevronLeft, ChevronRight, Filter, RefreshCw, AlertTriangle } from 'lucide-react';
+
+const FETCH_LIMIT = 500;
+const BULK_DELETE_CONFIRM_WORD = 'HAPUS';
+const BULK_ID_PAGE_SIZE = 1000;
+const BULK_DELETE_BATCH_SIZE = 150;
 
 export default function DataManager() {
   const [activeTab, setActiveTab] = useState<'assets' | 'logs'>('assets');
   const [systemType, setSystemType] = useState<'cctv' | 'access'>('cctv');
   const [data, setData] = useState<any[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Hapus semua hasil filter
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [bulkDeleteConfirmText, setBulkDeleteConfirmText] = useState('');
+  const [bulkDeleteProgress, setBulkDeleteProgress] = useState<{ stage: 'collect' | 'delete'; done: number; total: number } | null>(null);
 
   // --- STATE FILTER DINAMIS ---
   const [activeFilters, setActiveFilters] = useState<string[]>(['building', 'status']);
@@ -64,30 +75,33 @@ export default function DataManager() {
     return systemType === 'cctv' ? 'logs' : 'logs_ac';
   };
 
+  // Filter yang benar-benar berlaku untuk tab aktif (isi tidak kosong & kolomnya ada di tabel).
+  const getEffectiveFilters = () => {
+    const validColumns = activeTab === 'assets' 
+      ? ['asset_code', 'asset_name', 'building'] 
+      : ['submission_date', 'inspector_name', 'building', 'asset_code', 'checkpoint', 'status', 'notes', 'ticket_number', TICKET_COLUMN];
+    return Object.entries(filterValues).filter(([key, value]) => value && value.trim() !== '' && validColumns.includes(key));
+  };
+
+  // Operasi filter yang dipakai bersama oleh tampilan data dan "Hapus Semua" agar barisnya selalu sama.
+  const getFilterOps = () => getEffectiveFilters().map(([column, value]) => (
+    column === 'status' || column === 'submission_date'
+      ? { op: 'eq' as const, column, value }
+      : { op: 'ilike' as const, column, value: `%${value.trim()}%` }
+  ));
+
   const fetchData = async () => {
     setIsLoading(true);
     const table = getTableName();
     
-    let query = supabase.from(table).select('*').order('id', { ascending: false });
+    let query = supabase.from(table).select('*', { count: 'exact' });
+    for (const filter of getFilterOps()) query = filter.op === 'eq' ? query.eq(filter.column, filter.value) : query.ilike(filter.column, filter.value);
 
-    const validColumns = activeTab === 'assets' 
-      ? ['asset_code', 'asset_name', 'building'] 
-      : ['submission_date', 'inspector_name', 'building', 'asset_code', 'checkpoint', 'status', 'notes', 'ticket_number', TICKET_COLUMN];
-
-    Object.entries(filterValues).forEach(([key, value]) => {
-      if (value && value.trim() !== '' && validColumns.includes(key)) {
-        if (key === 'status' || key === 'submission_date') {
-          query = query.eq(key, value);
-        } else {
-          query = query.ilike(key, `%${value.trim()}%`);
-        }
-      }
-    });
-
-    query = query.limit(500);
-
-    const { data: result, error } = await query;
-    if (!error && result) setData(result);
+    const { data: result, error, count } = await query.order('id', { ascending: false }).limit(FETCH_LIMIT);
+    if (!error && result) {
+      setData(result);
+      setTotalCount(count ?? result.length);
+    }
     setIsLoading(false);
   };
 
@@ -134,6 +148,67 @@ export default function DataManager() {
     const table = getTableName();
     await supabase.from(table).delete().eq('id', id);
     fetchData(); 
+  };
+
+  const effectiveFilters = getEffectiveFilters();
+  const hasActiveFilter = effectiveFilters.length > 0;
+  const tableLabel = `${activeTab === 'assets' ? 'Master Assets' : 'Data Logs'} ${systemType === 'cctv' ? 'CCTV' : 'Access Control'}`;
+  const isBulkDeleting = bulkDeleteProgress !== null;
+
+  const openBulkDelete = () => {
+    if (!hasActiveFilter || totalCount === 0) return;
+    setBulkDeleteConfirmText('');
+    setIsBulkDeleteOpen(true);
+  };
+
+  const closeBulkDelete = () => {
+    if (isBulkDeleting) return;
+    setIsBulkDeleteOpen(false);
+    setBulkDeleteConfirmText('');
+  };
+
+  const handleBulkDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hasActiveFilter || bulkDeleteConfirmText.trim().toUpperCase() !== BULK_DELETE_CONFIRM_WORD) return;
+    const table = getTableName();
+    let deleted = 0;
+
+    try {
+      // 1. Kumpulkan semua id yang cocok dengan filter (bisa lebih dari 500 yang tampil di tabel).
+      setBulkDeleteProgress({ stage: 'collect', done: 0, total: totalCount });
+      const ids: Array<string | number> = [];
+      for (let from = 0; ; from += BULK_ID_PAGE_SIZE) {
+        let idQuery = supabase.from(table).select('id');
+        for (const filter of getFilterOps()) idQuery = filter.op === 'eq' ? idQuery.eq(filter.column, filter.value) : idQuery.ilike(filter.column, filter.value);
+        const { data: rows, error } = await idQuery.order('id', { ascending: true }).range(from, from + BULK_ID_PAGE_SIZE - 1);
+        if (error) throw new Error(error.message);
+        ids.push(...(rows || []).map(row => row.id));
+        setBulkDeleteProgress({ stage: 'collect', done: ids.length, total: Math.max(totalCount, ids.length) });
+        if (!rows || rows.length < BULK_ID_PAGE_SIZE) break;
+      }
+
+      // 2. Hapus per batch berdasarkan id, persis baris yang tadi dikonfirmasi.
+      setBulkDeleteProgress({ stage: 'delete', done: 0, total: ids.length });
+      for (let i = 0; i < ids.length; i += BULK_DELETE_BATCH_SIZE) {
+        const batch = ids.slice(i, i + BULK_DELETE_BATCH_SIZE);
+        const { error, count } = await supabase.from(table).delete({ count: 'exact' }).in('id', batch);
+        if (error) throw new Error(error.message);
+        deleted += count ?? batch.length;
+        setBulkDeleteProgress({ stage: 'delete', done: i + batch.length, total: ids.length });
+      }
+
+      setIsBulkDeleteOpen(false);
+      setBulkDeleteConfirmText('');
+      alert(deleted === ids.length
+        ? `${deleted.toLocaleString('id-ID')} data berhasil dihapus.`
+        : `${deleted.toLocaleString('id-ID')} dari ${ids.length.toLocaleString('id-ID')} data terhapus. Sisanya ditolak database (cek izin akun).`);
+    } catch (err: unknown) {
+      alert(`Gagal menghapus${deleted > 0 ? ` (${deleted.toLocaleString('id-ID')} data sudah terhapus)` : ''}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBulkDeleteProgress(null);
+      setCurrentPage(1);
+      fetchData();
+    }
   };
 
   const handleBulkReplace = async (e: React.FormEvent) => {
@@ -317,11 +392,22 @@ export default function DataManager() {
               {isLoading ? <Loader2 size={18} className="animate-spin" /> : <Database size={18} />}
             </div>
             <div className="text-sm font-bold text-slate-500">
-              Ditemukan <span className="text-[#00005C] text-base font-black bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-sm mx-1">{data.length}</span> data
+              Ditemukan <span className="text-[#00005C] text-base font-black bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-sm mx-1">{totalCount.toLocaleString('id-ID')}</span> data
+              {totalCount > data.length && (
+                <span className="block text-xs font-medium text-slate-400">Tabel menampilkan {data.length.toLocaleString('id-ID')} data terbaru</span>
+              )}
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+            <button
+              onClick={openBulkDelete}
+              disabled={!hasActiveFilter || totalCount === 0 || isLoading}
+              title={hasActiveFilter ? 'Hapus semua data yang cocok dengan filter' : 'Pasang filter dulu untuk memakai Hapus Semua'}
+              className="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white px-6 h-12 rounded-xl font-black flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100"
+            >
+              <Trash2 size={18} /> HAPUS SEMUA{hasActiveFilter && totalCount > 0 ? ` (${totalCount.toLocaleString('id-ID')})` : ''}
+            </button>
             {activeTab === 'logs' && (
               <button onClick={() => setIsReplaceModalOpen(true)} className="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-white px-6 h-12 rounded-xl font-black flex items-center justify-center gap-2 transition-all shadow-md active:scale-95">
                 <RefreshCw size={18} /> REPLACE TIKET
@@ -435,6 +521,95 @@ export default function DataManager() {
             <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
               <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3 font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors">Batal</button>
               <button type="submit" disabled={isSaving} className="bg-[#00005C] hover:bg-blue-900 text-white px-8 py-3 rounded-xl font-black shadow-lg flex items-center gap-2 disabled:opacity-50">{isSaving ? <Loader2 className="animate-spin" size={20}/> : <Database size={20}/>}SIMPAN DATA</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL HAPUS SEMUA HASIL FILTER */}
+      {isBulkDeleteOpen && (
+        <div className="fixed inset-0 bg-rose-950/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={closeBulkDelete}>
+          <form
+            onSubmit={handleBulkDelete}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulk-delete-title"
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300 border-4 border-rose-600"
+          >
+            <div className="bg-rose-600 p-6 text-white flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <Trash2 size={24} />
+                <h3 id="bulk-delete-title" className="font-black text-xl uppercase tracking-widest">HAPUS SEMUA</h3>
+              </div>
+              <button type="button" onClick={closeBulkDelete} disabled={isBulkDeleting} aria-label="Tutup" className="hover:rotate-90 transition-transform disabled:opacity-40"><X size={24} /></button>
+            </div>
+
+            <div className="p-8 space-y-5">
+              <div className="flex gap-3 p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-bold leading-relaxed">
+                <AlertTriangle size={18} className="shrink-0" />
+                <span>
+                  <span className="text-base font-black">{totalCount.toLocaleString('id-ID')}</span> data di <b>{tableLabel}</b> yang cocok dengan filter akan dihapus permanen dan tidak bisa dikembalikan.
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Filter aktif</p>
+                <div className="flex flex-wrap gap-2">
+                  {effectiveFilters.map(([key, value]) => {
+                    const label = FILTER_COLUMNS.find(col => col.id === key)?.label || key;
+                    const isExact = key === 'status' || key === 'submission_date';
+                    return (
+                      <span key={key} className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-full text-xs font-bold text-slate-700">
+                        {label} {isExact ? '=' : 'mengandung'} <span className="text-[#00005C] font-black">&quot;{value.trim()}&quot;</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="bulk-delete-confirm" className="text-xs font-black text-slate-500 uppercase tracking-widest">
+                  Ketik <span className="text-rose-600">{BULK_DELETE_CONFIRM_WORD}</span> untuk konfirmasi
+                </label>
+                <input
+                  id="bulk-delete-confirm"
+                  type="text"
+                  autoComplete="off"
+                  autoFocus
+                  value={bulkDeleteConfirmText}
+                  onChange={(e) => setBulkDeleteConfirmText(e.target.value)}
+                  disabled={isBulkDeleting}
+                  placeholder={BULK_DELETE_CONFIRM_WORD}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 font-black tracking-widest text-rose-700 focus:ring-2 focus:ring-rose-500/30 outline-none"
+                />
+              </div>
+
+              {bulkDeleteProgress && (
+                <div className="space-y-2" role="status">
+                  <p className="text-xs font-bold text-slate-500">
+                    {bulkDeleteProgress.stage === 'collect' ? 'Mengumpulkan data' : 'Menghapus'} {bulkDeleteProgress.done.toLocaleString('id-ID')} / {bulkDeleteProgress.total.toLocaleString('id-ID')}...
+                  </p>
+                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-rose-600 transition-all"
+                      style={{ width: `${bulkDeleteProgress.stage === 'delete' && bulkDeleteProgress.total > 0 ? Math.round((bulkDeleteProgress.done / bulkDeleteProgress.total) * 100) : 5}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+              <button type="button" onClick={closeBulkDelete} disabled={isBulkDeleting} className="px-6 py-3 font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors disabled:opacity-40">Batal</button>
+              <button
+                type="submit"
+                disabled={isBulkDeleting || bulkDeleteConfirmText.trim().toUpperCase() !== BULK_DELETE_CONFIRM_WORD}
+                className="bg-rose-600 hover:bg-rose-700 text-white px-6 py-3 rounded-xl font-black shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isBulkDeleting ? <Loader2 className="animate-spin" size={20} /> : <Trash2 size={20} />}
+                HAPUS {totalCount.toLocaleString('id-ID')} DATA
+              </button>
             </div>
           </form>
         </div>
