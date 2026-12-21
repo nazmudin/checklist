@@ -480,6 +480,7 @@ const buildFindingReportModel = (
   };
 };
 
+// Blok tanda tangan (Reviewed by / Approved by) hanya dicetak di halaman terakhir Finding Form.
 const renderFindingReportPages = (model: FindingReportModel, pageOffset = 0, totalPages = model.rowChunks.length) => {
   const {
     monthName, findingYear, printedBuildingText, dailyChecklistTitle, findingLogoHtml, reviewedByName, approvedByName,
@@ -533,7 +534,7 @@ const renderFindingReportPages = (model: FindingReportModel, pageOffset = 0, tot
                   }
                 </tbody>
               </table>
-              <div class="signature-row">
+              ${pageIdx === rowChunks.length - 1 ? `<div class="signature-row">
                 <div class="signature-box">
                   <div>Reviewed by</div>
                   <div class="signature-space">${reviewedBySignatureHtml}</div>
@@ -546,7 +547,7 @@ const renderFindingReportPages = (model: FindingReportModel, pageOffset = 0, tot
                   <div>____________________</div>
                   <div class="signature-name">${escapeHtmlText(approvedByName || '')}</div>
                 </div>
-              </div>
+              </div>` : ''}
               <div class="page-no">Page ${pageOffset + pageIdx + 1} of ${totalPages}</div>
             </div>
           `).join('');
