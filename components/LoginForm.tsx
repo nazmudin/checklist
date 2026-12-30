@@ -36,10 +36,10 @@ export default function LoginForm({
           <span className="inline-block bg-bdx-lime px-1.5 py-0.5 font-mono text-[11px] font-medium text-black">General Inspections</span>
           <h2 className="mt-5 max-w-md text-[40px] font-semibold leading-[1.05] tracking-tight">BDx Peduli</h2>
           <p className="mt-4 max-w-md text-grey-2">Isi checklist per gedung, catat finding, dengan kesungguhan hati karena BDx perusahaan data center terbaik.</p>
-          <div className="mt-10 grid max-w-md grid-cols-3 gap-4 border-t border-grey-5 pt-5 font-mono text-[11px] uppercase tracking-wider text-grey-2">
-            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">Siap</span>Setiap hari</span>
-            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">Sigap</span>Tanggap temuan</span>
-            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">Sepenuh Hati</span>Teliti &amp; tuntas</span>
+          <div className="mt-10 grid max-w-md grid-cols-3 gap-4 border-t border-grey-5 pt-5 text-lg font-semibold text-white">
+            <span>Siap</span>
+            <span>Sigap</span>
+            <span>Sepenuh Hati</span>
           </div>
         </div>
         <span className="font-mono text-[11px] text-grey-3">Private &amp; Confidential</span>
