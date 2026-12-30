@@ -34,7 +34,7 @@ export default function SelectionScreen({
   if (availableTypes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-line-strong bg-white p-8 text-text2">
-        Akun Anda belum punya akses checklist. Hubungi admin untuk diberi akses CCTV atau Access Control.
+        Akun Anda belum punya akses checklist. Hubungi admin untuk diberi akses checklist.
       </div>
     );
   }

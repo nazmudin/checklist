@@ -157,7 +157,10 @@ export default function App() {
               </div>
             )}
             <div className="hidden md:flex flex-col text-right pl-3 ml-1 border-l border-line"><span className="font-mono text-[10px] font-medium uppercase tracking-wider text-bdx-blue">{currentUser?.role === 'admin' ? 'Admin' : 'Petugas'}</span><span className="text-xs font-medium text-ink max-w-[12rem] truncate">{currentUser?.name}</span></div>
-            <button onClick={() => setPasswordModal('change')} title="Ganti Password" aria-label="Ganti Password" className="p-2 text-grey-4 hover:bg-grey-1 rounded-md transition-colors"><KeyRound size={19} strokeWidth={1.75} /></button>
+            {/* Ganti password hanya untuk admin; password petugas diatur admin lewat Panel Admin > Pengguna > Reset. */}
+            {currentUser?.role === 'admin' && (
+              <button onClick={() => setPasswordModal('change')} title="Ganti Password" aria-label="Ganti Password" className="p-2 text-grey-4 hover:bg-grey-1 rounded-md transition-colors"><KeyRound size={19} strokeWidth={1.75} /></button>
+            )}
             <button onClick={handleLogout} title="Logout" aria-label="Logout" className="p-2 text-grey-4 hover:bg-rose-50 hover:text-rose-600 rounded-md transition-colors"><LogOut size={19} strokeWidth={1.75} /></button>
           </div>
         </div>
@@ -204,7 +207,7 @@ export default function App() {
         </div>
       </footer>
 
-      {passwordModal && session?.user?.email && (
+      {passwordModal && currentUser?.role === 'admin' && session?.user?.email && (
         <ChangePasswordModal
           mode={passwordModal}
           email={session.user.email}

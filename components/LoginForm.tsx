@@ -34,12 +34,12 @@ export default function LoginForm({
         </span>
         <div>
           <span className="inline-block bg-bdx-lime px-1.5 py-0.5 font-mono text-[11px] font-medium text-black">SecureCheck</span>
-          <h2 className="mt-5 max-w-md text-[40px] font-semibold leading-[1.05] tracking-tight">Checklist harian CCTV &amp; Access Control.</h2>
-          <p className="mt-4 max-w-md text-grey-2">Inspeksi per gedung, finding otomatis, dan laporan bulanan siap cetak dalam satu tempat.</p>
-          <div className="mt-10 grid max-w-md grid-cols-3 border-t border-grey-5 pt-5 font-mono text-[11px] uppercase tracking-wider text-grey-2">
-            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">CCTV</span>4 checkpoint</span>
-            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">Access</span>1 checkpoint</span>
-            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">PDF</span>Laporan</span>
+          <h2 className="mt-5 max-w-md text-[40px] font-semibold leading-[1.05] tracking-tight">Semua checklist inspeksi harian dalam satu tempat.</h2>
+          <p className="mt-4 max-w-md text-grey-2">Isi checklist per gedung, catat finding secara otomatis, dan cetak laporan bulanan ke PDF.</p>
+          <div className="mt-10 grid max-w-md grid-cols-3 gap-4 border-t border-grey-5 pt-5 font-mono text-[11px] uppercase tracking-wider text-grey-2">
+            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">Per gedung</span>Inspeksi harian</span>
+            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">Otomatis</span>Finding form</span>
+            <span><span className="block text-lg font-semibold normal-case tracking-normal text-white font-sans">PDF</span>Laporan bulanan</span>
           </div>
         </div>
         <span className="font-mono text-[11px] text-grey-3">Private &amp; Confidential</span>
