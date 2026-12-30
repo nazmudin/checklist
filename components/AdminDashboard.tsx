@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles, Files, PenLine, Trophy } from 'lucide-react';
+import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles, Files, PenLine, Trophy } from 'lucide-react';
 // Import tipe data dari bapaknya (page.tsx)
 import { ChecklistType, AppUser } from '@/app/page';
 import DataManager from '@/components/DataManager';
@@ -1313,25 +1313,25 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
     }
   };
   return (
-    <div className="relative min-h-[80vh] flex flex-col md:flex-row bg-slate-50 rounded-3xl overflow-hidden shadow-xl border border-slate-100">
-      <div className="md:hidden bg-[#00005C] text-white px-4 py-3 flex items-center justify-between gap-3 z-20">
+    <div className="relative min-h-[80vh] flex flex-col md:flex-row bg-canvas rounded-lg overflow-hidden border border-line">
+      <div className="md:hidden bg-white border-b border-line px-4 py-3 flex items-center justify-between gap-3 z-20">
         <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-widest text-blue-300">Panel Admin</p>
-          <p className="font-bold truncate">{activeNavLabel}</p>
+          <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-bdx-blue">Panel Admin · {String(Math.max(1, ADMIN_NAV.findIndex(n => n.id === adminView) + 1)).padStart(2, '0')}</p>
+          <p className="font-semibold text-ink truncate">{activeNavLabel}</p>
         </div>
-        <button onClick={() => setIsSidebarOpen(true)} aria-label="Buka menu admin" aria-expanded={isSidebarOpen} className="p-2 bg-white/10 rounded-lg"><Menu size={24} /></button>
+        <button onClick={() => setIsSidebarOpen(true)} aria-label="Buka menu admin" aria-expanded={isSidebarOpen} className="p-2 border border-line rounded-md text-grey-4"><Menu size={22} strokeWidth={1.75} /></button>
       </div>
-      <div className={`absolute md:relative z-30 inset-y-0 left-0 w-64 md:w-60 lg:w-64 shrink-0 bg-[#00005C] text-white transform transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-5 lg:p-6">
-          <div className="flex justify-between items-center mb-8"><h2 className="text-lg font-black tracking-widest uppercase">Admin Menu</h2><button onClick={() => setIsSidebarOpen(false)} aria-label="Tutup menu admin" className="md:hidden text-white/50 hover:text-white"><X size={24} /></button></div>
-          <ul className="space-y-1.5">
-            {ADMIN_NAV.map(({ id, label, icon: Icon }) => (
-              <li key={id}><button onClick={() => { setAdminView(id); setIsSidebarOpen(false); }} aria-current={adminView === id ? 'page' : undefined} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all ${adminView === id ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Icon size={20} /> {label}</button></li>
+      <div className={`absolute md:relative z-40 inset-y-0 left-0 w-64 md:w-56 lg:w-64 shrink-0 bg-white border-r border-line transform transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+        <div className="p-4 lg:p-5">
+          <div className="flex justify-between items-center mb-6 px-2"><h2 className="font-mono text-[11px] font-medium uppercase tracking-wider text-meta">Panel Admin</h2><button onClick={() => setIsSidebarOpen(false)} aria-label="Tutup menu admin" className="md:hidden p-1 text-grey-3 hover:text-ink"><X size={22} strokeWidth={1.75} /></button></div>
+          <ul className="border-t border-line">
+            {ADMIN_NAV.map(({ id, label, icon: Icon }, index) => (
+              <li key={id} className="border-b border-line"><button onClick={() => { setAdminView(id); setIsSidebarOpen(false); }} aria-current={adminView === id ? 'page' : undefined} className={`group w-full flex items-center gap-3 px-2 py-3.5 text-left text-sm transition-colors ${adminView === id ? 'text-bdx-blue font-semibold' : 'text-grey-4 font-medium hover:text-ink'}`}><span aria-hidden="true" className={`font-mono text-[11px] ${adminView === id ? 'text-bdx-blue' : 'text-meta'}`}>{String(index + 1).padStart(2, '0')}</span><span className="flex-1">{label}</span><Icon size={18} strokeWidth={1.5} className={adminView === id ? 'text-bdx-blue' : 'text-grey-3 group-hover:text-grey-4'} /></button></li>
             ))}
           </ul>
         </div>
       </div>
-      {isSidebarOpen && <div className="absolute inset-0 bg-black/60 z-20 md:hidden" onClick={() => setIsSidebarOpen(false)} />}
+      {isSidebarOpen && <div className="absolute inset-0 bg-black/40 z-[35] md:hidden" onClick={() => setIsSidebarOpen(false)} />}
       
       <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-10 overflow-y-auto">
         {/* USERS */}
@@ -1339,28 +1339,28 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h3 className="text-2xl font-black text-[#00005C]">Kelola Pengguna</h3>
-                <p className="text-sm text-slate-500">{allUsers.length} akun terdaftar. Tambah user baru atau reset password yang lupa.</p>
+                <p className="hidden md:block font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Admin · 01</p><h3 className="text-2xl font-semibold tracking-tight text-ink">Kelola Pengguna</h3>
+                <p className="text-sm text-text2">{allUsers.length} akun terdaftar. Tambah user baru atau reset password yang lupa.</p>
               </div>
-              <button onClick={() => setShowAddUserModal(true)} className="self-start sm:self-auto bg-[#00005C] text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 whitespace-nowrap"><Plus size={18} /> Tambah User</button>
+              <button onClick={() => setShowAddUserModal(true)} className="self-start sm:self-auto bg-bdx-blue text-white px-5 py-3 rounded-md font-medium flex items-center gap-2 hover:bg-bdx-blue-hover whitespace-nowrap"><Plus size={18} /> Tambah User</button>
             </div>
             {/* Layar lebar: tabel */}
-            <div className="hidden lg:block bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-              <table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-400 text-[10px] uppercase font-bold tracking-widest"><tr><th className="px-5 py-3 rounded-l-xl">Nama</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Akses</th><th className="px-5 py-3 text-right rounded-r-xl">Aksi</th></tr></thead><tbody className="divide-y divide-slate-50">{allUsers.map((user) => (<tr key={user.id} className="hover:bg-slate-50/50"><td className="px-5 py-3.5 font-bold text-slate-800">{user.full_name}</td><td className="px-5 py-3.5"><span className={`px-2 py-1 rounded-lg text-xs font-bold uppercase ${user.role === 'admin' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>{user.role}</span></td><td className="px-5 py-3.5"><div className="flex flex-wrap gap-1.5">{user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-1 bg-slate-100 rounded text-[10px] font-bold uppercase">{cl}</span>)}</div></td><td className="px-5 py-3.5 text-right"><button onClick={() => openResetPassword(user)} title="Reset password user ini" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold hover:bg-amber-500 hover:text-white transition-colors"><KeyRound size={14} /> Reset Password</button></td></tr>))}</tbody></table>
+            <div className="hidden lg:block bg-white rounded-lg p-4 border border-line">
+              <table className="w-full text-left text-sm"><thead className="text-grey-4 text-[10px] uppercase font-medium tracking-wider font-mono border-b border-ink"><tr><th className="px-5 py-3">Nama</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Akses</th><th className="px-5 py-3 text-right ">Aksi</th></tr></thead><tbody className="divide-y divide-line">{allUsers.map((user) => (<tr key={user.id} className="hover:bg-canvas/50"><td className="px-5 py-3.5 font-medium text-ink">{user.full_name}</td><td className="px-5 py-3.5"><span className={`px-2 py-1 rounded-md text-xs font-medium uppercase font-mono ${user.role === 'admin' ? 'bg-bdx-lime/30 text-ink' : 'bg-bdx-blue/5 text-bdx-blue'}`}>{user.role}</span></td><td className="px-5 py-3.5"><div className="flex flex-wrap gap-1.5">{user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-1 bg-grey-1 rounded text-[10px] font-medium uppercase font-mono">{cl}</span>)}</div></td><td className="px-5 py-3.5 text-right"><button onClick={() => openResetPassword(user)} title="Reset password user ini" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white text-grey-4 border border-line-strong text-xs font-medium hover:border-bdx-blue hover:text-bdx-blue transition-colors"><KeyRound size={14} /> Reset Password</button></td></tr>))}</tbody></table>
             </div>
             {/* HP & tablet: kartu */}
             <ul className="lg:hidden space-y-2">
               {allUsers.map((user) => (
-                <li key={user.id} className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
+                <li key={user.id} className="bg-white rounded-lg border border-line p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-800 break-words">{user.full_name}</p>
+                      <p className="font-medium text-ink break-words">{user.full_name}</p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${user.role === 'admin' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>{user.role}</span>
-                        {user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-0.5 bg-slate-100 rounded-md text-[10px] font-bold uppercase text-slate-600">{cl}</span>)}
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-medium uppercase font-mono ${user.role === 'admin' ? 'bg-bdx-lime/30 text-ink' : 'bg-bdx-blue/5 text-bdx-blue'}`}>{user.role}</span>
+                        {user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-0.5 bg-grey-1 rounded-md text-[10px] font-medium uppercase text-grey-4 font-mono">{cl}</span>)}
                       </div>
                     </div>
-                    <button onClick={() => openResetPassword(user)} title="Reset password user ini" aria-label={`Reset password ${user.full_name || 'user'}`} className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold hover:bg-amber-500 hover:text-white transition-colors"><KeyRound size={14} /> Reset</button>
+                    <button onClick={() => openResetPassword(user)} title="Reset password user ini" aria-label={`Reset password ${user.full_name || 'user'}`} className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-md bg-white text-grey-4 border border-line-strong text-xs font-medium hover:border-bdx-blue hover:text-bdx-blue transition-colors"><KeyRound size={14} /> Reset</button>
                   </div>
                 </li>
               ))}
@@ -1375,24 +1375,24 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
         {adminView === 'data' && (
           <div className="space-y-6 animate-in fade-in duration-500">
             <div>
-              <h3 className="text-2xl font-black text-[#00005C]">Hapus Data Log</h3>
-              <p className="text-sm text-slate-500">Bersihkan log checklist lama berdasarkan rentang tanggal. Klik Scan Data dulu untuk melihat jumlahnya sebelum dihapus permanen.</p>
+              <p className="hidden md:block font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Admin · 03</p><h3 className="text-2xl font-semibold tracking-tight text-ink">Hapus Data Log</h3>
+              <p className="text-sm text-text2">Bersihkan log checklist lama berdasarkan rentang tanggal. Klik Scan Data dulu untuk melihat jumlahnya sebelum dihapus permanen.</p>
             </div>
-            <div className="bg-white rounded-3xl p-5 sm:p-8 max-w-3xl shadow-sm border border-rose-100">
+            <div className="bg-white rounded-lg p-5 sm:p-8 max-w-3xl border border-rose-100">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
-                <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Dari</label><input type="date" value={delStartDate} onChange={(e) => { setDelStartDate(e.target.value); setPreviewResult(null); }} className="w-full bg-slate-50 rounded-xl p-4 font-bold border-none" /></div>
-                <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Sampai</label><input type="date" value={delEndDate} onChange={(e) => { setDelEndDate(e.target.value); setPreviewResult(null); }} className="w-full bg-slate-50 rounded-xl p-4 font-bold border-none" /></div>
+                <div><label className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">Dari</label><input type="date" value={delStartDate} onChange={(e) => { setDelStartDate(e.target.value); setPreviewResult(null); }} className="w-full bg-canvas rounded-md p-4 font-medium border-none" /></div>
+                <div><label className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">Sampai</label><input type="date" value={delEndDate} onChange={(e) => { setDelEndDate(e.target.value); setPreviewResult(null); }} className="w-full bg-canvas rounded-md p-4 font-medium border-none" /></div>
               </div>
-              <label htmlFor="purge-category" className="text-xs font-bold text-slate-500 uppercase block mb-2">Kategori</label>
-              <select id="purge-category" value={delType} onChange={(e) => { setDelType(e.target.value); setPreviewResult(null); }} className="w-full bg-slate-50 rounded-xl p-4 font-bold border-none mb-4">
+              <label htmlFor="purge-category" className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">Kategori</label>
+              <select id="purge-category" value={delType} onChange={(e) => { setDelType(e.target.value); setPreviewResult(null); }} className="w-full bg-canvas rounded-md p-4 font-medium border-none mb-4">
                 <option value="all">Semua Kategori</option><option value="access">Access Control</option><option value="cctv">CCTV</option>
               </select>
               {!previewResult ? (
-                <button onClick={handlePreviewLogs} disabled={isPreviewing} className="w-full bg-[#00005C] text-white p-5 rounded-2xl font-black flex justify-center gap-2">{isPreviewing ? <Loader2 className="animate-spin" /> : <Search size={24} />} SCAN DATA</button>
+                <button onClick={handlePreviewLogs} disabled={isPreviewing} className="w-full bg-bdx-blue text-white p-5 rounded-lg font-semibold flex justify-center gap-2">{isPreviewing ? <Loader2 className="animate-spin" /> : <Search size={20} />} Scan Data</button>
               ) : (
-                <div className="mt-4 bg-slate-900 text-white rounded-3xl p-6 border-4 border-rose-500/30">
-                  <p className="text-3xl sm:text-5xl font-black mb-6">{previewResult.count} Data Ditemukan</p>
-                  <div className="flex gap-4"><button onClick={() => setPreviewResult(null)} className="flex-1 bg-slate-800 p-4 rounded-xl font-bold">BATAL</button><button onClick={handleDeleteLogs} disabled={isDeletingLogs || previewResult.count === 0} className="flex-[2] bg-rose-600 p-4 rounded-xl font-black">{isDeletingLogs ? <Loader2 className="animate-spin" /> : 'HAPUS PERMANEN'}</button></div>
+                <div className="mt-4 bg-night text-white rounded-lg p-6 border-4 border-rose-500/30">
+                  <p className="text-3xl sm:text-5xl font-semibold mb-6">{previewResult.count} Data Ditemukan</p>
+                  <div className="flex gap-4"><button onClick={() => setPreviewResult(null)} className="flex-1 border border-grey-5 p-4 rounded-md font-medium hover:bg-grey-5">Batal</button><button onClick={handleDeleteLogs} disabled={isDeletingLogs || previewResult.count === 0} className="flex-[2] bg-rose-600 p-4 rounded-md font-semibold">{isDeletingLogs ? <Loader2 className="animate-spin" /> : 'Hapus Permanen'}</button></div>
                 </div>
               )}
             </div>
@@ -1408,12 +1408,12 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
         {adminView === 'reports' && (
           <div className="space-y-6 animate-in fade-in duration-500">
             <div>
-              <h3 className="text-2xl font-black text-[#00005C]">Ekspor Laporan Bulanan</h3>
-              <p className="text-sm text-slate-500">Atur logo &amp; tanda tangan, lalu cetak laporan CCTV / Access Control dan Finding Form ke PDF.</p>
+              <p className="hidden md:block font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Admin · 04</p><h3 className="text-2xl font-semibold tracking-tight text-ink">Ekspor Laporan Bulanan</h3>
+              <p className="text-sm text-text2">Atur logo &amp; tanda tangan, lalu cetak laporan CCTV / Access Control dan Finding Form ke PDF.</p>
             </div>
-            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm max-w-4xl">
+            <div className="bg-white p-6 rounded-lg border border-line max-w-4xl">
               <div className="flex flex-col md:flex-row md:items-center gap-5">
-                <div className="h-20 w-36 shrink-0 rounded-2xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-center overflow-hidden">
+                <div className="h-20 w-36 shrink-0 rounded-lg border border-line bg-canvas p-3 flex items-center justify-center overflow-hidden">
                   {reportLogoDataUrl ? (
                     <div
                       aria-label="Preview logo laporan"
@@ -1422,26 +1422,26 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                       style={{ backgroundImage: `url("${reportLogoDataUrl}")` }}
                     />
                   ) : (
-                    <span className="text-3xl font-black text-blue-900 tracking-tighter">BDx</span>
+                    <span className="text-3xl font-semibold text-bdx-blue tracking-tight">BDx</span>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-slate-500 uppercase">Logo Laporan</p>
-                  <p className="truncate font-black text-slate-900">{reportLogoDataUrl ? reportLogoName || 'Logo custom aktif' : 'Default: BDx'}</p>
+                  <p className="text-xs font-medium text-text2 uppercase font-mono">Logo Laporan</p>
+                  <p className="truncate font-semibold text-ink">{reportLogoDataUrl ? reportLogoName || 'Logo custom aktif' : 'Default: BDx'}</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                  <label className="cursor-pointer bg-[#00005C] text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900">
+                  <label className="cursor-pointer bg-bdx-blue text-white px-5 py-3 rounded-md font-medium flex items-center gap-2 hover:bg-bdx-blue-hover">
                     <Upload size={18} /> Ganti Logo
                     <input type="file" accept="image/*" onChange={handleReportLogoChange} className="sr-only" />
                   </label>
                   {reportLogoDataUrl && (
-                    <button onClick={handleResetReportLogo} className="bg-slate-100 text-slate-700 px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-200">
+                    <button onClick={handleResetReportLogo} className="bg-grey-1 text-grey-4 px-5 py-3 rounded-md font-medium flex items-center gap-2 hover:bg-grey-1">
                       <RotateCcw size={18} /> Reset
                     </button>
                   )}
                 </div>
               </div>
-              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-5">
+              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-line pt-5">
                 {([
                   { role: 'reviewed', label: 'Reviewed by', value: reviewedByName, onChange: handleReviewedByNameChange, placeholder: 'Nama reviewer' },
                   { role: 'approved', label: 'Approved by', value: approvedByName, onChange: handleApprovedByNameChange, placeholder: 'Nama approver' },
@@ -1449,17 +1449,17 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                   const signature = signatures[signer.role];
                   return (
                     <div key={signer.role}>
-                      <label htmlFor={`signer-name-${signer.role}`} className="text-xs font-bold text-slate-500 uppercase block mb-2">{signer.label}</label>
+                      <label htmlFor={`signer-name-${signer.role}`} className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">{signer.label}</label>
                       <input
                         id={`signer-name-${signer.role}`}
                         type="text"
                         value={signer.value}
                         onChange={(e) => signer.onChange(e.target.value)}
                         placeholder={signer.placeholder}
-                        className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none border border-slate-100 focus:border-[#00005C]"
+                        className="w-full bg-canvas p-3 rounded-md font-medium outline-none border border-line focus:border-bdx-blue"
                       />
                       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <div className="relative h-20 w-full shrink-0 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white sm:w-44">
+                        <div className="relative h-20 w-full shrink-0 overflow-hidden rounded-md border border-dashed border-line-strong bg-white sm:w-44">
                           {signature ? (
                             <div
                               role="img"
@@ -1468,19 +1468,19 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                               style={{ backgroundImage: `url("${signature}")` }}
                             />
                           ) : (
-                            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-slate-300">Belum ada tanda tangan</span>
+                            <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-grey-2">Belum ada tanda tangan</span>
                           )}
-                          <div className="pointer-events-none absolute inset-x-4 bottom-2.5 border-b border-slate-300" />
+                          <div className="pointer-events-none absolute inset-x-4 bottom-2.5 border-b border-line-strong" />
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             onClick={() => setSignaturePadFor(signer.role)}
-                            className="flex items-center gap-1.5 rounded-xl bg-[#00005C] px-3 py-2 text-xs font-bold text-white hover:bg-blue-900"
+                            className="flex items-center gap-1.5 rounded-md bg-bdx-blue px-3 py-2 text-xs font-medium text-white hover:bg-bdx-blue-hover"
                           >
                             <PenLine size={15} /> {signature ? 'Gambar Ulang' : 'Gambar'}
                           </button>
-                          <label className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200">
+                          <label className="flex cursor-pointer items-center gap-1.5 rounded-md bg-grey-1 px-3 py-2 text-xs font-medium text-grey-4 hover:bg-grey-1">
                             <Upload size={15} /> Upload
                             <input
                               type="file"
@@ -1495,7 +1495,7 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                               type="button"
                               onClick={() => handleRemoveSignature(signer.role)}
                               aria-label={`Hapus tanda tangan ${signer.label}`}
-                              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                              className="flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
                             >
                               <Trash2 size={15} /> Hapus
                             </button>
@@ -1506,54 +1506,54 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                   );
                 })}
               </div>
-              <p className="mt-3 text-xs font-medium text-slate-400">Tanda tangan dicetak di Finding Form di atas garis Reviewed by / Approved by. Upload foto/scan tinta gelap di kertas putih; latar putih otomatis dihapus. Tersimpan di browser ini saja.</p>
+              <p className="mt-3 text-xs font-medium text-meta">Tanda tangan dicetak di Finding Form di atas garis Reviewed by / Approved by. Upload foto/scan tinta gelap di kertas putih; latar putih otomatis dihapus. Tersimpan di browser ini saja.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
               {['cctv', 'access'].map(type => (
-                <div key={type} className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-6">
-                  <div className="flex items-center gap-4"><div className={`p-3 rounded-2xl ${type==='cctv'?'bg-blue-50 text-blue-600':'bg-emerald-50 text-emerald-600'}`}>{type==='cctv'?<Database size={24}/>:<Shield size={24}/>}</div><h4 className="font-black text-lg uppercase">Laporan {type}</h4></div>
-                  <select id={`bldg-${type}`} className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none">
+                <div key={type} className="bg-white p-8 rounded-lg border border-line space-y-6">
+                  <div className="flex items-center gap-4"><span className={`font-mono text-xs font-medium px-1.5 py-0.5 rounded-[3px] text-white ${type==='cctv'?'bg-bdx-blue':'bg-ink'}`}>{type==='cctv'?'01':'02'}</span><h4 className="font-semibold text-lg">Laporan {type === 'cctv' ? 'CCTV' : 'Access Control'}</h4></div>
+                  <select id={`bldg-${type}`} className="w-full bg-canvas p-3 rounded-md font-medium outline-none">
   <option value="all">Semua Gedung</option>
   {/* LOGIKA SAKTI: Pilih array sesuai type! */}
   {(type === 'cctv' ? cctvBuildings : accessBuildings).map(b => (
     <option key={b} value={b}>{b}</option>
   ))}
 </select>
-                  <div className="flex gap-2"><select id={`month-${type}`} defaultValue={defaultReportPeriod.month} className="flex-1 bg-slate-50 p-3 rounded-xl font-bold">{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select><input id={`year-${type}`} type="number" defaultValue={defaultReportPeriod.year} className="w-24 bg-slate-50 p-3 rounded-xl font-bold" /></div>
-                  <label className="flex items-start gap-3 bg-slate-50 p-3 rounded-xl cursor-pointer select-none">
+                  <div className="flex gap-2"><select id={`month-${type}`} defaultValue={defaultReportPeriod.month} className="flex-1 bg-canvas p-3 rounded-md font-medium">{['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select><input id={`year-${type}`} type="number" defaultValue={defaultReportPeriod.year} className="w-24 bg-canvas p-3 rounded-md font-medium" /></div>
+                  <label className="flex items-start gap-3 bg-canvas p-3 rounded-md cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={includeFindingInReport}
                       onChange={(e) => handleIncludeFindingChange(e.target.checked)}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-[#00005C]"
                     />
-                    <span className="text-xs font-bold text-slate-600 leading-snug">
+                    <span className="text-xs font-medium text-grey-4 leading-snug">
                       Gabungkan Finding Form di akhir laporan
-                      <span className="block font-medium text-slate-400">Laporan + Finding Form dalam 1 PDF</span>
+                      <span className="block font-medium text-meta">Laporan + Finding Form dalam 1 PDF</span>
                     </span>
                   </label>
 <button
   onClick={() => handleGeneratePdfClick(type as 'cctv' | 'access')} 
   disabled={isGeneratingPdf !== null}
-  className={`w-full text-white p-4 rounded-xl font-bold flex justify-center items-center gap-2 transition-all ${
+  className={`w-full text-white p-4 rounded-md font-medium flex justify-center items-center gap-2 transition-all ${
     isGeneratingPdf === type 
-      ? 'bg-slate-400 cursor-wait' // Warna abu-abu saat tombol ini ditekan
+      ? 'bg-grey-3 cursor-wait' // Warna abu-abu saat tombol ini ditekan
       : isGeneratingPdf !== null
-        ? 'bg-slate-200 opacity-50 cursor-not-allowed' // Tombol sebelahnya matiin juga
+        ? 'bg-grey-1 opacity-50 cursor-not-allowed' // Tombol sebelahnya matiin juga
         : type === 'cctv' 
-          ? 'bg-[#00005C] hover:scale-105 active:scale-95' 
-          : 'bg-emerald-600 hover:scale-105 active:scale-95'
+          ? 'bg-bdx-blue hover:bg-bdx-blue-hover' 
+          : 'bg-ink hover:bg-black'
   }`}
 >
   {isGeneratingPdf === type ? (
     <>
       <Loader2 size={20} className="animate-spin" /> 
-      MENYIAPKAN DATA...
+      Menyiapkan data...
     </>
   ) : (
     <>
       <Printer size={20} /> 
-      GENERATE PDF
+      Generate PDF
     </>
   )}
 </button>
@@ -1561,54 +1561,54 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                     onClick={() => handleGeneratePdfClick(type as 'cctv' | 'access', 'per-building')}
                     disabled={isGeneratingPdf !== null}
                     title="Export semua gedung sekaligus, hasilnya 1 PDF untuk setiap gedung"
-                    className={`w-full p-3 rounded-xl font-bold text-sm flex justify-center items-center gap-2 border-2 transition-all ${
+                    className={`w-full p-3 rounded-md font-medium text-sm flex justify-center items-center gap-2 border transition-all ${
                       isGeneratingPdf === `${type}:per-building`
-                        ? 'border-slate-300 text-slate-400 cursor-wait'
+                        ? 'border-line-strong text-meta cursor-wait'
                         : isGeneratingPdf !== null
-                          ? 'border-slate-200 text-slate-300 cursor-not-allowed'
+                          ? 'border-line text-grey-2 cursor-not-allowed'
                           : type === 'cctv'
-                            ? 'border-[#00005C] text-[#00005C] hover:bg-blue-50'
-                            : 'border-emerald-600 text-emerald-700 hover:bg-emerald-50'
+                            ? 'border-bdx-blue text-bdx-blue hover:bg-bdx-blue/5'
+                            : 'border-ink text-ink hover:bg-grey-1'
                     }`}
                   >
                     {isGeneratingPdf === `${type}:per-building` ? <Loader2 size={18} className="animate-spin" /> : <Files size={18} />}
-                    {isGeneratingPdf === `${type}:per-building` ? 'MENYIAPKAN SEMUA GEDUNG...' : 'SEMUA GEDUNG · PDF PER GEDUNG'}
+                    {isGeneratingPdf === `${type}:per-building` ? 'Menyiapkan semua gedung...' : 'Semua gedung · PDF per gedung'}
                   </button>
                 </div>
               ))}
             </div>
-            <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-6 max-w-6xl">
+            <div className="bg-white p-8 rounded-lg border border-line space-y-6 max-w-6xl">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 rounded-2xl bg-rose-50 text-rose-600"><Search size={24} /></div>
+                  <div className="p-3 rounded-lg bg-rose-50 text-rose-600"><Search size={24} /></div>
                   <div>
-                    <h4 className="font-black text-lg uppercase">Finding Form</h4>
-                    <p className="text-xs font-bold text-slate-400">Ambil semua data Issue, status otomatis mengikuti checklist berikutnya, lalu bisa disesuaikan admin.</p>
+                    <h4 className="font-semibold text-lg">Finding Form</h4>
+                    <p className="text-xs font-medium text-meta">Ambil semua data Issue, status otomatis mengikuti checklist berikutnya, lalu bisa disesuaikan admin.</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-3">
                   <button
                     onClick={loadFindingRows}
                     disabled={isLoadingFindings}
-                    className="bg-[#00005C] text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 disabled:bg-slate-300 disabled:cursor-wait"
+                    className="bg-bdx-blue text-white px-5 py-3 rounded-md font-medium flex items-center gap-2 hover:bg-bdx-blue-hover disabled:bg-grey-2 disabled:cursor-wait"
                   >
                     {isLoadingFindings ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
-                    MUAT FINDING
+                    Muat Finding
                   </button>
                   <button
                     onClick={generateFindingReport}
                     disabled={!hasLoadedFindings}
-                    className="bg-rose-600 text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+                    className="bg-rose-600 text-white px-5 py-3 rounded-md font-medium flex items-center gap-2 hover:bg-rose-700 disabled:bg-grey-1 disabled:text-meta disabled:cursor-not-allowed"
                   >
                     <Printer size={18} />
-                    CETAK FINDING
+                    Cetak Finding
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">System</label>
+                  <label className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">System</label>
                   <select
                     value={findingType}
                     onChange={(e) => {
@@ -1616,21 +1616,21 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                       setFindingBuilding('all');
                       resetFindingRows();
                     }}
-                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                    className="w-full bg-canvas p-3 rounded-md font-medium outline-none"
                   >
                     <option value="cctv">CCTV System</option>
                     <option value="access">Access Control</option>
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Building</label>
+                  <label className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">Building</label>
                   <select
                     value={findingBuilding}
                     onChange={(e) => {
                       setFindingBuilding(e.target.value);
                       resetFindingRows();
                     }}
-                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                    className="w-full bg-canvas p-3 rounded-md font-medium outline-none"
                   >
                     <option value="all">Semua Gedung</option>
                     {(findingType === 'cctv' ? cctvBuildings : accessBuildings).map(b => (
@@ -1639,14 +1639,14 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Bulan</label>
+                  <label className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">Bulan</label>
                   <select
                     value={findingMonth}
                     onChange={(e) => {
                       setFindingMonth(Number(e.target.value));
                       resetFindingRows();
                     }}
-                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                    className="w-full bg-canvas p-3 rounded-md font-medium outline-none"
                   >
                     {REPORT_MONTH_LABELS.map((monthLabel, i) => (
                       <option key={monthLabel} value={i + 1}>{monthLabel}</option>
@@ -1654,7 +1654,7 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Tahun</label>
+                  <label className="text-xs font-medium text-text2 uppercase block mb-2 font-mono">Tahun</label>
                   <input
                     type="number"
                     value={findingYear}
@@ -1662,30 +1662,30 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                       setFindingYear(Number(e.target.value));
                       resetFindingRows();
                     }}
-                    className="w-full bg-slate-50 p-3 rounded-xl font-bold outline-none"
+                    className="w-full bg-canvas p-3 rounded-md font-medium outline-none"
                   />
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 overflow-hidden">
-                <div className="bg-slate-50 px-5 py-3 flex items-center justify-between border-b border-slate-200">
+              <div className="rounded-lg border border-line overflow-hidden">
+                <div className="bg-canvas px-5 py-3 flex items-center justify-between border-b border-line">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-black text-[#00005C]">{findingRows.length} Finding Issue</p>
+                    <p className="text-sm font-semibold text-ink">{findingRows.length} Finding Issue</p>
                     {hasLoadedFindings && findingRows.length > 0 && (
                       <>
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">{findingRows.filter(row => row.status_issue === 'Pending').length} Pending</span>
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">{findingRows.filter(row => row.status_issue === 'Closed').length} Closed</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-bdx-lime/30 text-ink border border-bdx-lime">{findingRows.filter(row => row.status_issue === 'Pending').length} Pending</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">{findingRows.filter(row => row.status_issue === 'Closed').length} Closed</span>
                       </>
                     )}
                   </div>
-                  <p className="text-xs font-bold text-slate-400">Checkpoint CCTV pada tanggal dan asset yang sama digabung menjadi 1 finding.</p>
+                  <p className="text-xs font-medium text-meta">Checkpoint CCTV pada tanggal dan asset yang sama digabung menjadi 1 finding.</p>
                 </div>
                 <div className="overflow-x-auto">
                   {isLoadingFindings ? (
-                    <div className="h-44 flex items-center justify-center text-[#00005C]"><Loader2 className="animate-spin" size={34} /></div>
+                    <div className="h-44 flex items-center justify-center text-ink"><Loader2 className="animate-spin" size={34} /></div>
                   ) : hasLoadedFindings ? (
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-[#00005C] text-white text-[10px] uppercase tracking-widest">
+                      <thead className="bg-white text-grey-4 text-[10px] font-medium uppercase tracking-wider font-mono border-b border-ink">
                         <tr>
                           <th className="px-4 py-3 whitespace-nowrap">Submission Date</th>
                           <th className="px-4 py-3 whitespace-nowrap">Asset Code</th>
@@ -1696,30 +1696,30 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                           <th className="px-4 py-3 whitespace-nowrap">Status Issue</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-line">
                         {findingRows.length === 0 ? (
                           <tr>
-                            <td colSpan={7} className="px-4 py-4 text-center font-bold text-slate-600">
+                            <td colSpan={7} className="px-4 py-4 text-center font-medium text-grey-4">
                               There were no issues in this building during this period
                             </td>
                           </tr>
                         ) : (
                           findingRows.map(row => (
-                            <tr key={`${row.system}-${row.id}`} className="hover:bg-slate-50">
-                              <td className="px-4 py-3 font-bold whitespace-nowrap">{formatReportDate(row.submission_date)}</td>
-                              <td className="px-4 py-3 font-black text-[#00005C] whitespace-nowrap">{row.asset_code || '-'}</td>
-                              <td className="px-4 py-3 font-bold text-slate-700">{row.asset_name || '-'}</td>
-                              <td className={`px-4 py-3 font-black ${row.issue === 'Camera Offline' ? 'text-rose-600' : 'text-slate-700'}`}>{row.issue || '-'}</td>
-                              <td className="px-4 py-3 font-black text-rose-600 whitespace-nowrap">{row.ticket_number || '-'}</td>
-                              <td className="px-4 py-3 text-slate-600">{row.notes || '-'}</td>
+                            <tr key={`${row.system}-${row.id}`} className="hover:bg-canvas">
+                              <td className="px-4 py-3 font-medium whitespace-nowrap">{formatReportDate(row.submission_date)}</td>
+                              <td className="px-4 py-3 font-semibold text-ink whitespace-nowrap">{row.asset_code || '-'}</td>
+                              <td className="px-4 py-3 font-medium text-grey-4">{row.asset_name || '-'}</td>
+                              <td className={`px-4 py-3 font-semibold ${row.issue === 'Camera Offline' ? 'text-rose-600' : 'text-grey-4'}`}>{row.issue || '-'}</td>
+                              <td className="px-4 py-3 font-semibold text-rose-600 whitespace-nowrap">{row.ticket_number || '-'}</td>
+                              <td className="px-4 py-3 text-grey-4">{row.notes || '-'}</td>
                               <td className="px-4 py-3">
                                 <select
                                   value={row.status_issue}
                                   onChange={(e) => handleFindingStatusChange(row, e.target.value as FindingStatus)}
-                                  className={`rounded-xl px-3 py-2 font-black outline-none border ${
+                                  className={`rounded-md px-3 py-2 font-semibold outline-none border ${
                                     row.status_issue === 'Closed'
                                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                                      : 'bg-bdx-lime/30 text-ink border-bdx-lime'
                                   }`}
                                 >
                                   {FINDING_STATUS_OPTIONS.map(status => (
@@ -1734,7 +1734,7 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                     </table>
                   ) : (
                     <div className="h-44 flex items-center justify-center text-center px-4">
-                      <p className="text-sm font-bold text-slate-400 italic">
+                      <p className="text-sm font-medium text-meta italic">
                         {hasLoadedFindings ? 'Tidak ada data Issue untuk filter ini.' : 'Pilih filter lalu klik Muat Finding.'}
                       </p>
                     </div>
@@ -1756,30 +1756,30 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
         )}
         {resetTarget && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={closeResetPassword}>
-            <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
-              <button type="button" onClick={closeResetPassword} className="absolute right-6 top-6 text-slate-400 hover:text-rose-500"><X size={24} /></button>
+            <div className="bg-white rounded-lg p-8 w-full max-w-md relative" onClick={e => e.stopPropagation()}>
+              <button type="button" onClick={closeResetPassword} className="absolute right-6 top-6 text-meta hover:text-rose-500"><X size={24} /></button>
               <div className="flex items-center gap-3 mb-2">
-                <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600"><KeyRound size={22} /></div>
-                <h3 className="text-2xl font-black text-[#00005C]">Reset Password</h3>
+                <div className="p-2.5 rounded-md bg-bdx-lime/30 text-ink"><KeyRound size={22} /></div>
+                <h3 className="text-2xl font-semibold tracking-tight text-ink">Reset Password</h3>
               </div>
-              <p className="text-sm font-bold text-slate-500 mb-6">Atur password baru untuk <span className="text-[#00005C]">{resetTarget.name}</span>. Username tetap sama.</p>
+              <p className="text-sm font-medium text-text2 mb-6">Atur password baru untuk <span className="text-ink">{resetTarget.name}</span>. Username tetap sama.</p>
               <form onSubmit={handleResetPassword} className="space-y-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-500 uppercase">Password Baru</label>
-                    <button type="button" onClick={handleGenerateResetPassword} className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"><WandSparkles size={14} /> Buat acak</button>
+                    <label className="text-xs font-medium text-text2 uppercase font-mono">Password Baru</label>
+                    <button type="button" onClick={handleGenerateResetPassword} className="text-xs font-medium text-bdx-blue hover:underline flex items-center gap-1"><WandSparkles size={14} /> Buat acak</button>
                   </div>
                   <div className="relative mt-1">
-                    <input type={showResetPassword ? 'text' : 'password'} required minLength={6} autoComplete="new-password" value={resetPasswordValue} onChange={e => setResetPasswordValue(e.target.value)} placeholder="Minimal 6 karakter" className="w-full bg-slate-50 rounded-xl p-3 pr-12 font-bold outline-none border border-slate-100 focus:border-[#00005C]" />
-                    <button type="button" onClick={() => setShowResetPassword(v => !v)} aria-label={showResetPassword ? 'Sembunyikan password' : 'Tampilkan password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#00005C]">{showResetPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                    <input type={showResetPassword ? 'text' : 'password'} required minLength={6} autoComplete="new-password" value={resetPasswordValue} onChange={e => setResetPasswordValue(e.target.value)} placeholder="Minimal 6 karakter" className="w-full bg-canvas rounded-md p-3 pr-12 font-medium outline-none border border-line focus:border-bdx-blue" />
+                    <button type="button" onClick={() => setShowResetPassword(v => !v)} aria-label={showResetPassword ? 'Sembunyikan password' : 'Tampilkan password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-meta hover:text-ink">{showResetPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Ulangi Password Baru</label>
-                  <input type={showResetPassword ? 'text' : 'password'} required autoComplete="new-password" value={resetPasswordConfirm} onChange={e => setResetPasswordConfirm(e.target.value)} className={`w-full mt-1 bg-slate-50 rounded-xl p-3 font-bold outline-none border ${resetPasswordConfirm && resetPasswordConfirm !== resetPasswordValue ? 'border-rose-300 focus:border-rose-500' : 'border-slate-100 focus:border-[#00005C]'}`} />
-                  {resetPasswordConfirm && resetPasswordConfirm !== resetPasswordValue && <p className="mt-1 text-xs font-bold text-rose-600">Password tidak sama.</p>}
+                  <label className="text-xs font-medium text-text2 uppercase font-mono">Ulangi Password Baru</label>
+                  <input type={showResetPassword ? 'text' : 'password'} required autoComplete="new-password" value={resetPasswordConfirm} onChange={e => setResetPasswordConfirm(e.target.value)} className={`w-full mt-1 bg-canvas rounded-md p-3 font-medium outline-none border ${resetPasswordConfirm && resetPasswordConfirm !== resetPasswordValue ? 'border-rose-300 focus:border-rose-500' : 'border-line focus:border-bdx-blue'}`} />
+                  {resetPasswordConfirm && resetPasswordConfirm !== resetPasswordValue && <p className="mt-1 text-xs font-medium text-rose-600">Password tidak sama.</p>}
                 </div>
-                <button type="submit" disabled={isResettingPassword} className="w-full bg-[#00005C] text-white p-4 rounded-xl font-bold flex justify-center items-center gap-2 mt-6 disabled:opacity-50">{isResettingPassword ? <Loader2 className="animate-spin" /> : <><KeyRound size={18} /> SIMPAN PASSWORD BARU</>}</button>
+                <button type="submit" disabled={isResettingPassword} className="w-full bg-bdx-blue text-white p-4 rounded-md font-medium flex justify-center items-center gap-2 mt-6 disabled:opacity-50">{isResettingPassword ? <Loader2 className="animate-spin" /> : <><KeyRound size={18} /> Simpan Password Baru</>}</button>
               </form>
             </div>
           </div>
@@ -1787,7 +1787,7 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
 
         {/* MODAL TAMBAH USER */}
         {showAddUserModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"><div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative"><button onClick={() => setShowAddUserModal(false)} className="absolute right-6 top-6 text-slate-400 hover:text-rose-500"><X size={24} /></button><h3 className="text-2xl font-black text-[#00005C] mb-6">Register Staff Baru</h3><form onSubmit={handleCreateUser} className="space-y-4"><div><label className="text-xs font-bold text-slate-500 uppercase">Nama Lengkap</label><input type="text" required value={newFullName} onChange={e => setNewFullName(e.target.value)} className="w-full mt-1 bg-slate-50 rounded-xl p-3 font-bold" /></div><div><label className="text-xs font-bold text-slate-500 uppercase">Username</label><input type="text" required value={newUsername} onChange={e => setNewUsername(e.target.value)} className="w-full mt-1 bg-slate-50 rounded-xl p-3 font-bold" /></div><div><label className="text-xs font-bold text-slate-500 uppercase">Kata Sandi</label><input type="password" required value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full mt-1 bg-slate-50 rounded-xl p-3 font-bold" /></div><div><label className="text-xs font-bold text-slate-500 uppercase">Peran</label><select value={newRole} onChange={e => setNewRole(e.target.value as 'admin'|'staff')} className="w-full mt-1 bg-slate-50 rounded-xl p-3 font-bold"><option value="staff">Staff Operasional</option><option value="admin">Administrator</option></select></div><button type="submit" disabled={isCreatingUser} className="w-full bg-[#00005C] text-white p-4 rounded-xl font-bold flex justify-center mt-6">{isCreatingUser ? <Loader2 className="animate-spin" /> : 'SIMPAN STAFF'}</button></form></div></div>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"><div className="bg-white rounded-lg p-8 w-full max-w-md relative"><button onClick={() => setShowAddUserModal(false)} className="absolute right-6 top-6 text-meta hover:text-rose-500"><X size={24} /></button><h3 className="text-2xl font-semibold text-ink mb-6">Register Staff Baru</h3><form onSubmit={handleCreateUser} className="space-y-4"><div><label className="text-xs font-medium text-text2 uppercase font-mono">Nama Lengkap</label><input type="text" required value={newFullName} onChange={e => setNewFullName(e.target.value)} className="w-full mt-1 bg-canvas rounded-md p-3 font-medium" /></div><div><label className="text-xs font-medium text-text2 uppercase font-mono">Username</label><input type="text" required value={newUsername} onChange={e => setNewUsername(e.target.value)} className="w-full mt-1 bg-canvas rounded-md p-3 font-medium" /></div><div><label className="text-xs font-medium text-text2 uppercase font-mono">Kata Sandi</label><input type="password" required value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full mt-1 bg-canvas rounded-md p-3 font-medium" /></div><div><label className="text-xs font-medium text-text2 uppercase font-mono">Peran</label><select value={newRole} onChange={e => setNewRole(e.target.value as 'admin'|'staff')} className="w-full mt-1 bg-canvas rounded-md p-3 font-medium"><option value="staff">Staff Operasional</option><option value="admin">Administrator</option></select></div><button type="submit" disabled={isCreatingUser} className="w-full bg-bdx-blue text-white p-4 rounded-md font-medium flex justify-center mt-6">{isCreatingUser ? <Loader2 className="animate-spin" /> : 'Simpan Staff'}</button></form></div></div>
         )}
       </div>
     </div>

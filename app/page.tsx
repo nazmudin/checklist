@@ -1,12 +1,13 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase, consumeAuthRedirect, clearAuthRedirectFromUrl } from '@/lib/supabase';
-import { Check, X, LayoutDashboard, Loader2, ChevronRight, LogOut, Shield, KeyRound, ClipboardCheck } from 'lucide-react';
+import { Check, X, LayoutDashboard, Loader2, ChevronRight, LogOut, KeyRound, ClipboardCheck } from 'lucide-react';
 import LoginForm from '@/components/LoginForm';
 import SelectionScreen from '@/components/SelectionScreen';
 import ChecklistForm from '@/components/ChecklistForm';
 import AdminDashboard from '@/components/AdminDashboard';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
+import BrandMark from '@/components/BrandMark';
 import { getDraftKey, removeDraft } from '@/lib/checklistDraft';
 
 // --- TIPE DATA & DATA STATIS ---
@@ -139,26 +140,25 @@ export default function App() {
   // RENDER UTAMA
   // ==========================================
   if (!session) return <LoginForm username={username} setUsername={setUsername} password={password} setPassword={setPassword} isLoggingIn={isLoggingIn} msg={msg} handleLogin={handleLogin} />;
-  if (session && !currentUser) return <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC]"><Loader2 className="animate-spin mb-4 text-[#00005C]" size={48} /><h2 className="text-xl font-bold">Memuat Profil...</h2></div>;
+  if (session && !currentUser) return <div className="min-h-screen flex flex-col items-center justify-center bg-canvas"><Loader2 className="animate-spin mb-4 text-ink" size={48} /><h2 className="text-xl font-medium">Memuat Profil...</h2></div>;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans">
-      <nav className="bg-[#00005C] text-white px-4 sm:px-6 h-16 sm:h-[68px] flex items-center sticky top-0 z-50 shadow-2xl">
+    <div className="min-h-screen bg-canvas text-ink font-sans">
+      <nav className="bg-white border-b border-line px-4 sm:px-6 h-16 sm:h-[68px] flex items-center sticky top-0 z-50">
         <div className="w-full max-w-7xl mx-auto flex justify-between items-center gap-3">
-          <button type="button" className="flex items-center gap-2 sm:gap-3 min-w-0" onClick={() => setView('selection')} aria-label="Ke halaman pilih checklist">
-            <span className="bg-white p-1.5 rounded-xl shrink-0"><Shield className="text-[#00005C]" size={22} strokeWidth={3} /></span>
-            <span className="text-lg sm:text-xl font-black tracking-tighter truncate">SECURE<span className="text-blue-400">CHECK</span></span>
+          <button type="button" className="min-w-0" onClick={() => setView('selection')} aria-label="Ke halaman pilih checklist">
+            <BrandMark />
           </button>
-          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {currentUser?.role === 'admin' && (
-              <div className="flex items-center rounded-xl bg-white/10 p-1" role="group" aria-label="Pindah halaman">
-                <button type="button" onClick={() => setView('selection')} title="Checklist" aria-label="Checklist" aria-pressed={view !== 'admin'} className={`flex items-center gap-2 rounded-lg px-2 sm:px-3 py-1.5 text-sm font-bold transition-all ${view !== 'admin' ? 'bg-white text-[#00005C]' : 'text-white/80 hover:bg-white/10'}`}><ClipboardCheck size={18} /> <span className="hidden sm:inline">Checklist</span></button>
-                <button type="button" onClick={() => setView('admin')} title="Panel Admin" aria-label="Panel Admin" aria-pressed={view === 'admin'} className={`flex items-center gap-2 rounded-lg px-2 sm:px-3 py-1.5 text-sm font-bold transition-all ${view === 'admin' ? 'bg-white text-[#00005C]' : 'text-white/80 hover:bg-white/10'}`}><LayoutDashboard size={18} /> <span className="hidden sm:inline">Admin</span></button>
+              <div className="flex items-center rounded-md border border-line p-0.5" role="group" aria-label="Pindah halaman">
+                <button type="button" onClick={() => setView('selection')} title="Checklist" aria-label="Checklist" aria-pressed={view !== 'admin'} className={`flex items-center gap-2 rounded-[5px] px-2 sm:px-3 py-1.5 text-sm font-medium transition-colors ${view !== 'admin' ? 'bg-bdx-blue text-white' : 'text-grey-4 hover:bg-grey-1'}`}><ClipboardCheck size={17} strokeWidth={1.75} /> <span className="hidden sm:inline">Checklist</span></button>
+                <button type="button" onClick={() => setView('admin')} title="Panel Admin" aria-label="Panel Admin" aria-pressed={view === 'admin'} className={`flex items-center gap-2 rounded-[5px] px-2 sm:px-3 py-1.5 text-sm font-medium transition-colors ${view === 'admin' ? 'bg-bdx-blue text-white' : 'text-grey-4 hover:bg-grey-1'}`}><LayoutDashboard size={17} strokeWidth={1.75} /> <span className="hidden sm:inline">Admin</span></button>
               </div>
             )}
-            <div className="hidden md:flex flex-col text-right pl-3 ml-1 border-l border-white/10"><span className="text-[10px] font-black uppercase text-blue-400 tracking-widest">{currentUser?.role === 'admin' ? 'Admin' : 'Petugas'}</span><span className="text-xs font-bold max-w-[12rem] truncate">{currentUser?.name}</span></div>
-            <button onClick={() => setPasswordModal('change')} title="Ganti Password" aria-label="Ganti Password" className="p-2 hover:bg-white/10 rounded-xl transition-all"><KeyRound size={20} /></button>
-            <button onClick={handleLogout} title="Logout" aria-label="Logout" className="p-2 hover:bg-rose-500/20 text-rose-300 rounded-xl transition-all"><LogOut size={20} /></button>
+            <div className="hidden md:flex flex-col text-right pl-3 ml-1 border-l border-line"><span className="font-mono text-[10px] font-medium uppercase tracking-wider text-bdx-blue">{currentUser?.role === 'admin' ? 'Admin' : 'Petugas'}</span><span className="text-xs font-medium text-ink max-w-[12rem] truncate">{currentUser?.name}</span></div>
+            <button onClick={() => setPasswordModal('change')} title="Ganti Password" aria-label="Ganti Password" className="p-2 text-grey-4 hover:bg-grey-1 rounded-md transition-colors"><KeyRound size={19} strokeWidth={1.75} /></button>
+            <button onClick={handleLogout} title="Logout" aria-label="Logout" className="p-2 text-grey-4 hover:bg-rose-50 hover:text-rose-600 rounded-md transition-colors"><LogOut size={19} strokeWidth={1.75} /></button>
           </div>
         </div>
       </nav>
@@ -166,20 +166,20 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-4 py-6 sm:p-6 md:p-12">
         <div className="mb-8">
           {view === 'selection' && (
-            <div className="text-center md:text-left">
-              <p className="text-sm font-bold text-blue-600 mb-2">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-              <h1 className="text-3xl md:text-5xl font-black text-[#00005C] mb-3">Halo, {currentUser?.name?.split(' ')[0] || 'Petugas'}.</h1>
-              <p className="text-slate-500">Pilih jenis checklist yang akan dikerjakan hari ini.</p>
+            <div>
+              <p className="font-mono text-xs font-medium uppercase tracking-wider text-bdx-blue mb-3">Checklist harian · {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              <h1 className="text-3xl md:text-[40px] md:leading-[1.05] font-semibold tracking-tight text-ink mb-3">Halo, {currentUser?.name?.split(' ')[0] || 'Petugas'}.</h1>
+              <p className="text-text2">Pilih jenis checklist yang akan dikerjakan hari ini.</p>
             </div>
           )}
           {view === 'form' && activeChecklist && (
-            <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-              <div><button onClick={() => setView('selection')} className="text-[#00005C] font-bold flex items-center gap-2 mb-2"><ChevronRight size={16} className="rotate-180" /> Kembali</button><h1 className="text-3xl md:text-4xl font-black text-[#00005C] uppercase">{activeChecklist.name}</h1></div>
+            <div className="flex flex-col md:flex-row justify-between md:items-end gap-6">
+              <div><button onClick={() => setView('selection')} className="text-bdx-blue text-sm font-medium flex items-center gap-1.5 mb-3 hover:underline"><ChevronRight size={16} className="rotate-180" /> Kembali</button><p className="font-mono text-xs font-medium uppercase tracking-wider text-bdx-blue mb-2">Checklist harian</p><h1 className="text-3xl md:text-[40px] md:leading-[1.05] font-semibold tracking-tight text-ink">{activeChecklist.name}</h1></div>
             </div>
           )}
         </div>
 
-        {msg && <div role="status" className={`mb-8 p-4 sm:p-5 rounded-2xl sm:rounded-3xl flex items-center gap-3 sm:gap-4 border shadow-xl ${msg.t === 's' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}><div className={`p-2 rounded-full shrink-0 ${msg.t === 's' ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}`}>{msg.t === 's' ? <Check size={20} /> : <X size={20} />}</div><span className="font-bold">{msg.text}</span></div>}
+        {msg && <div role="status" className={`mb-8 p-4 rounded-lg flex items-center gap-3 border ${msg.t === 's' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}><div className={`p-1.5 rounded-md shrink-0 ${msg.t === 's' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>{msg.t === 's' ? <Check size={18} /> : <X size={18} />}</div><span className="font-medium">{msg.text}</span></div>}
 
         {view === 'selection' && <SelectionScreen currentUser={currentUser} checklistTypes={checklistTypes} startChecklist={startChecklist} />}
         
@@ -196,6 +196,13 @@ export default function App() {
         
         {view === 'admin' && <AdminDashboard currentUser={currentUser} checklistTypes={checklistTypes} />}
       </main>
+
+      <footer className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line pt-4 text-[11px] text-meta">
+          <span className="font-medium text-bdx-navy">BDx Data Centers <span className="text-meta font-normal">· SecureCheck</span></span>
+          <span className="font-mono">Private &amp; Confidential</span>
+        </div>
+      </footer>
 
       {passwordModal && session?.user?.email && (
         <ChangePasswordModal

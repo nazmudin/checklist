@@ -112,10 +112,11 @@ const csvCell = (value: string | number) => {
   return /[",\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
+// Peringkat 1 disorot lime (satu sorotan per halaman), 2–3 biru BDx.
 const MEDAL_STYLES = [
-  'bg-amber-400 text-white shadow-amber-200',
-  'bg-slate-400 text-white shadow-slate-200',
-  'bg-orange-400 text-white shadow-orange-200',
+  'bg-bdx-lime text-black',
+  'bg-bdx-blue text-white',
+  'bg-bdx-blue text-white',
 ];
 
 export default function InspectorStats({ cctvBuildings, accessBuildings, users }: InspectorStatsProps) {
@@ -214,14 +215,14 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
       {Array.from({ length: daysInMonth }, (_, dayIndex) => {
         const day = dayIndex + 1;
         const count = stat.perDay[day] || 0;
-        const tone = count === 0 ? 'bg-slate-100 text-slate-300' : count === 1 ? 'bg-blue-300 text-white' : count <= 3 ? 'bg-blue-600 text-white' : 'bg-[#00005C] text-white';
+        const tone = count === 0 ? 'bg-grey-1 text-grey-2' : count === 1 ? 'bg-bdx-periwinkle/50 text-white' : count <= 3 ? 'bg-bdx-periwinkle text-white' : 'bg-bdx-blue text-white';
         return (
           <span
             key={day}
             title={`${day} ${MONTH_LABELS[month - 1]}: ${count ? `${count} checklist` : 'tidak ada'}`}
             className={variant === 'table'
               ? `h-2.5 w-2 rounded-[2px] ${tone}`
-              : `flex h-4 w-4 items-center justify-center rounded-[4px] text-[8px] font-bold ${tone}`}
+              : `flex h-4 w-4 items-center justify-center rounded-[4px] text-[8px] font-medium ${tone}`}
           >
             {variant === 'card' ? day : null}
           </span>
@@ -234,42 +235,42 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col gap-2 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <h3 className="text-2xl font-black text-[#00005C]">Statistik Petugas</h3>
-          <p className="text-sm text-slate-500">Siapa yang paling sering mengisi checklist setiap bulan.</p>
+          <p className="hidden md:block font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Admin · 05</p><h3 className="text-2xl font-semibold tracking-tight text-ink">Statistik Petugas</h3>
+          <p className="text-sm text-text2">Siapa yang paling sering mengisi checklist setiap bulan.</p>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setRefreshToken((value) => value + 1)} disabled={isLoading} className="flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+          <button type="button" onClick={() => setRefreshToken((value) => value + 1)} disabled={isLoading} className="flex items-center gap-2 whitespace-nowrap rounded-md border border-line bg-white px-4 py-2.5 text-sm font-medium text-grey-4 hover:bg-canvas disabled:opacity-50">
             <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} /> Muat Ulang
           </button>
-          <button type="button" onClick={handleDownloadCsv} disabled={isLoading || !ranked.length} className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#00005C] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-40">
+          <button type="button" onClick={handleDownloadCsv} disabled={isLoading || !ranked.length} className="flex items-center gap-2 whitespace-nowrap rounded-md bg-bdx-blue px-4 py-2.5 text-sm font-medium text-white hover:bg-bdx-blue-hover disabled:opacity-40">
             <Download size={16} /> Unduh CSV
           </button>
         </div>
       </div>
 
-      <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+      <div className="rounded-lg border border-line bg-white p-5">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[auto_1fr_1fr]">
           <div className="min-w-0 sm:col-span-2 xl:col-span-1">
-            <label className="mb-2 block text-xs font-bold uppercase text-slate-500">Bulan</label>
+            <label className="mb-2 block text-xs font-medium uppercase text-text2 font-mono">Bulan</label>
             <div className="flex min-w-0 items-center gap-1">
-              <button type="button" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya" className="shrink-0 rounded-xl bg-slate-50 p-2.5 text-slate-600 hover:bg-slate-100 sm:p-3"><ChevronLeft size={18} /></button>
-              <select aria-label="Pilih bulan" value={`${year}-${month}`} onChange={(e) => { const [nextYear, nextMonth] = e.target.value.split('-').map(Number); setYear(nextYear); setMonth(nextMonth); }} className="min-w-0 flex-1 rounded-xl border-none bg-slate-50 px-2.5 py-3 text-[15px] font-bold sm:p-3 sm:text-base md:w-48 md:flex-none">
+              <button type="button" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya" className="shrink-0 rounded-md bg-canvas p-2.5 text-grey-4 hover:bg-grey-1 sm:p-3"><ChevronLeft size={18} /></button>
+              <select aria-label="Pilih bulan" value={`${year}-${month}`} onChange={(e) => { const [nextYear, nextMonth] = e.target.value.split('-').map(Number); setYear(nextYear); setMonth(nextMonth); }} className="min-w-0 flex-1 rounded-md border-none bg-canvas px-2.5 py-3 text-[15px] font-medium sm:p-3 sm:text-base md:w-48 md:flex-none">
                 {periodOptions.map((option) => <option key={`${option.year}-${option.month}`} value={`${option.year}-${option.month}`}>{MONTH_LABELS[option.month - 1]} {option.year}</option>)}
               </select>
-              <button type="button" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya" className="shrink-0 rounded-xl bg-slate-50 p-2.5 text-slate-600 hover:bg-slate-100 sm:p-3"><ChevronRight size={18} /></button>
+              <button type="button" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya" className="shrink-0 rounded-md bg-canvas p-2.5 text-grey-4 hover:bg-grey-1 sm:p-3"><ChevronRight size={18} /></button>
             </div>
           </div>
           <div className="min-w-0">
-            <label htmlFor="stats-system" className="mb-2 block text-xs font-bold uppercase text-slate-500">Sistem</label>
-            <select id="stats-system" value={system} onChange={(e) => handleSystemChange(e.target.value as StatSystem)} className="w-full min-w-0 truncate rounded-xl border-none bg-slate-50 p-3 pr-8 font-bold">
+            <label htmlFor="stats-system" className="mb-2 block text-xs font-medium uppercase text-text2 font-mono">Sistem</label>
+            <select id="stats-system" value={system} onChange={(e) => handleSystemChange(e.target.value as StatSystem)} className="w-full min-w-0 truncate rounded-md border-none bg-canvas p-3 pr-8 font-medium">
               <option value="all">Semua Sistem</option>
               <option value="cctv">CCTV</option>
               <option value="access">Access Control</option>
             </select>
           </div>
           <div className="min-w-0">
-            <label htmlFor="stats-building" className="mb-2 block text-xs font-bold uppercase text-slate-500">Gedung</label>
-            <select id="stats-building" value={building} onChange={(e) => setBuilding(e.target.value)} className="w-full min-w-0 truncate rounded-xl border-none bg-slate-50 p-3 pr-8 font-bold">
+            <label htmlFor="stats-building" className="mb-2 block text-xs font-medium uppercase text-text2 font-mono">Gedung</label>
+            <select id="stats-building" value={building} onChange={(e) => setBuilding(e.target.value)} className="w-full min-w-0 truncate rounded-md border-none bg-canvas p-3 pr-8 font-medium">
               <option value="all">Semua Gedung</option>
               {buildingOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
@@ -278,71 +279,71 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
       </div>
 
       <div className="grid grid-cols-3 gap-3 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:tracking-widest">Total Checklist</p>
-          <p className="mt-1 whitespace-nowrap text-xl font-black text-[#00005C] sm:text-3xl">{result ? result.totalSubmissions : '–'}</p>
+        <div className="rounded-lg border border-line bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-meta sm:tracking-widest font-mono">Total Checklist</p>
+          <p className="mt-1 whitespace-nowrap text-xl font-semibold text-ink sm:text-3xl">{result ? result.totalSubmissions : '–'}</p>
         </div>
-        <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:tracking-widest">Petugas Aktif</p>
-          <p className="mt-1 whitespace-nowrap text-xl font-black text-[#00005C] sm:text-3xl">{result ? result.inspectors.length : '–'}</p>
+        <div className="rounded-lg border border-line bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-meta sm:tracking-widest font-mono">Petugas Aktif</p>
+          <p className="mt-1 whitespace-nowrap text-xl font-semibold text-ink sm:text-3xl">{result ? result.inspectors.length : '–'}</p>
         </div>
-        <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:tracking-widest">Hari Ada Checklist</p>
-          <p className="mt-1 whitespace-nowrap text-xl font-black text-[#00005C] sm:text-3xl">{result ? <>{result.activeDays}<span className="text-sm text-slate-400 sm:text-base"> / {daysInMonth}</span></> : '–'}</p>
+        <div className="rounded-lg border border-line bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-meta sm:tracking-widest font-mono">Hari Ada Checklist</p>
+          <p className="mt-1 whitespace-nowrap text-xl font-semibold text-ink sm:text-3xl">{result ? <>{result.activeDays}<span className="text-sm text-meta sm:text-base"> / {daysInMonth}</span></> : '–'}</p>
         </div>
-        <div className="col-span-3 rounded-2xl border border-amber-100 bg-amber-50 p-4 shadow-sm xl:col-span-1">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600">Paling Rajin</p>
-          <p className="mt-1 flex items-center gap-2 truncate text-lg font-black text-amber-700"><Trophy size={18} className="shrink-0" /> <span className="truncate">{topInspector ? topInspector.name : '–'}</span></p>
-          {topInspector && <p className="text-xs font-bold text-amber-600">{topInspector.submissions} checklist · {Object.keys(topInspector.perDay).length} hari</p>}
+        <div className="col-span-3 rounded-lg border border-bdx-lime bg-bdx-lime/30 p-4 xl:col-span-1">
+          <p className="text-[10px] font-medium uppercase tracking-wider text-ink font-mono">Paling Rajin</p>
+          <p className="mt-1 flex items-center gap-2 truncate text-lg font-semibold text-ink"><Trophy size={18} className="shrink-0" /> <span className="truncate">{topInspector ? topInspector.name : '–'}</span></p>
+          {topInspector && <p className="text-xs font-medium text-ink">{topInspector.submissions} checklist · {Object.keys(topInspector.perDay).length} hari</p>}
         </div>
       </div>
 
-      <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+      <div className="rounded-lg border border-line bg-white p-5">
         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h4 className="flex items-center gap-2 font-black text-[#00005C]"><CalendarDays size={18} /> Peringkat {MONTH_LABELS[month - 1]} {year}</h4>
-          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold" role="group" aria-label="Urutkan peringkat">
-            <button type="button" onClick={() => setSortKey('submissions')} aria-pressed={sortKey === 'submissions'} className={`rounded-lg px-3 py-1.5 ${sortKey === 'submissions' ? 'bg-white text-[#00005C] shadow-sm' : 'text-slate-500'}`}>Jumlah Checklist</button>
-            <button type="button" onClick={() => setSortKey('days')} aria-pressed={sortKey === 'days'} className={`rounded-lg px-3 py-1.5 ${sortKey === 'days' ? 'bg-white text-[#00005C] shadow-sm' : 'text-slate-500'}`}>Hari Aktif</button>
+          <h4 className="flex items-center gap-2 font-semibold text-ink"><CalendarDays size={18} /> Peringkat {MONTH_LABELS[month - 1]} {year}</h4>
+          <div className="flex rounded-md bg-grey-1 p-1 text-xs font-medium" role="group" aria-label="Urutkan peringkat">
+            <button type="button" onClick={() => setSortKey('submissions')} aria-pressed={sortKey === 'submissions'} className={`rounded-md px-3 py-1.5 ${sortKey === 'submissions' ? 'bg-white text-ink ' : 'text-text2'}`}>Jumlah Checklist</button>
+            <button type="button" onClick={() => setSortKey('days')} aria-pressed={sortKey === 'days'} className={`rounded-md px-3 py-1.5 ${sortKey === 'days' ? 'bg-white text-ink ' : 'text-text2'}`}>Hari Aktif</button>
           </div>
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-16 font-bold text-slate-400"><Loader2 className="animate-spin" size={20} /> Menghitung data checklist…</div>
+          <div className="flex items-center justify-center gap-2 py-16 font-medium text-meta"><Loader2 className="animate-spin" size={20} /> Menghitung data checklist…</div>
         ) : loadError ? (
-          <div className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-sm font-bold text-rose-600">Gagal memuat data: {loadError}</div>
+          <div className="rounded-lg border border-rose-100 bg-rose-50 p-5 text-sm font-medium text-rose-600">Gagal memuat data: {loadError}</div>
         ) : ranked.length === 0 ? (
-          <div className="py-16 text-center font-bold text-slate-400">Belum ada checklist di {MONTH_LABELS[month - 1]} {year}.</div>
+          <div className="py-16 text-center font-medium text-meta">Belum ada checklist di {MONTH_LABELS[month - 1]} {year}.</div>
         ) : (
           <>
             {/* Laptop/PC: tabel ringkas, satu baris per petugas. */}
             <div className="hidden overflow-x-auto xl:block">
               <table className="w-full text-left text-sm">
-                <thead className="whitespace-nowrap border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <thead className="whitespace-nowrap border-b border-line text-[10px] font-medium uppercase tracking-wider text-meta font-mono">
                   <tr>
                     <th className="w-10 px-2 py-2">#</th>
                     <th className="px-2 py-2">Petugas &middot; Tanggal 1&ndash;{daysInMonth}</th>
-                    <th className={`px-2 py-2 text-right ${sortKey === 'submissions' ? 'text-[#00005C]' : ''}`}>Checklist</th>
+                    <th className={`px-2 py-2 text-right ${sortKey === 'submissions' ? 'text-ink' : ''}`}>Checklist</th>
                     {system === 'all' && <th className="px-2 py-2 text-right">CCTV / Access</th>}
-                    <th className={`px-2 py-2 text-right ${sortKey === 'days' ? 'text-[#00005C]' : ''}`}>Hari Aktif</th>
+                    <th className={`px-2 py-2 text-right ${sortKey === 'days' ? 'text-ink' : ''}`}>Hari Aktif</th>
                     <th className="px-2 py-2 text-right">Gedung</th>
                     <th className="px-2 py-2 text-right">Terakhir</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50">
+                <tbody className="divide-y divide-line">
                   {ranked.map((stat, index) => {
                     const activeDayCount = Object.keys(stat.perDay).length;
                     return (
-                      <tr key={stat.name} className="hover:bg-blue-50/40">
-                        <td className="px-2 py-2 align-top"><span className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${MEDAL_STYLES[index] || 'bg-slate-100 text-slate-500'}`}>{index + 1}</span></td>
+                      <tr key={stat.name} className="hover:bg-canvas">
+                        <td className="px-2 py-2 align-top"><span className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-[3px] font-mono text-[11px] font-medium ${MEDAL_STYLES[index] || 'bg-grey-1 text-text2'}`}>{index + 1}</span></td>
                         <td className="px-2 py-2">
-                          <p className="font-bold text-slate-800">{stat.name}</p>
+                          <p className="font-medium text-ink">{stat.name}</p>
                           {renderDayStrip(stat, 'table')}
                         </td>
-                        <td className={`px-2 py-2 text-right tabular-nums ${sortKey === 'submissions' ? 'text-base font-black text-[#00005C]' : 'font-bold text-slate-600'}`}>{stat.submissions}</td>
-                        {system === 'all' && <td className="whitespace-nowrap px-2 py-2 text-right font-bold tabular-nums text-slate-500">{stat.cctv} / {stat.access}</td>}
-                        <td className={`px-2 py-2 text-right tabular-nums ${sortKey === 'days' ? 'text-base font-black text-[#00005C]' : 'font-bold text-slate-600'}`}>{activeDayCount}</td>
-                        <td className="px-2 py-2 text-right font-bold tabular-nums text-slate-500" title={stat.buildings.join(', ')}>{stat.buildings.length}</td>
-                        <td className="whitespace-nowrap px-2 py-2 text-right font-bold text-slate-500">{formatShortDate(stat.lastDate)}</td>
+                        <td className={`px-2 py-2 text-right tabular-nums ${sortKey === 'submissions' ? 'text-base font-semibold text-ink' : 'font-medium text-grey-4'}`}>{stat.submissions}</td>
+                        {system === 'all' && <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums text-text2">{stat.cctv} / {stat.access}</td>}
+                        <td className={`px-2 py-2 text-right tabular-nums ${sortKey === 'days' ? 'text-base font-semibold text-ink' : 'font-medium text-grey-4'}`}>{activeDayCount}</td>
+                        <td className="px-2 py-2 text-right font-medium tabular-nums text-text2" title={stat.buildings.join(', ')}>{stat.buildings.length}</td>
+                        <td className="whitespace-nowrap px-2 py-2 text-right font-medium text-text2">{formatShortDate(stat.lastDate)}</td>
                       </tr>
                     );
                   })}
@@ -356,18 +357,18 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
                 const activeDayCount = Object.keys(stat.perDay).length;
                 const value = sortKey === 'days' ? activeDayCount : stat.submissions;
                 return (
-                  <li key={stat.name} className="rounded-xl border border-slate-100 p-3">
+                  <li key={stat.name} className="rounded-md border border-line p-3">
                     <div className="flex items-start gap-2.5">
-                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${MEDAL_STYLES[index] || 'bg-slate-100 text-slate-500'}`}>{index + 1}</span>
+                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] font-mono text-xs font-medium ${MEDAL_STYLES[index] || 'bg-grey-1 text-text2'}`}>{index + 1}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                          <p className="min-w-0 break-words text-sm font-black text-slate-800">{stat.name}</p>
+                          <p className="min-w-0 break-words text-sm font-semibold text-ink">{stat.name}</p>
                           <p className="shrink-0 text-right">
-                            <span className="text-lg font-black text-[#00005C]">{value}</span>
-                            <span className="ml-1 text-[11px] font-bold text-slate-400">{sortKey === 'days' ? 'hari' : 'checklist'}</span>
+                            <span className="text-lg font-semibold text-ink">{value}</span>
+                            <span className="ml-1 text-[11px] font-medium text-meta">{sortKey === 'days' ? 'hari' : 'checklist'}</span>
                           </p>
                         </div>
-                        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] font-bold text-slate-500">
+                        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] font-medium text-text2">
                           {sortKey === 'days' ? <span>{stat.submissions} checklist</span> : <span>{activeDayCount} hari aktif</span>}
                           {system === 'all' && <span>CCTV {stat.cctv} · Access {stat.access}</span>}
                           <span title={stat.buildings.join(', ')}>{stat.buildings.length} gedung</span>
@@ -384,17 +385,17 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
         )}
 
         {!isLoading && !loadError && (
-          <p className="mt-3 text-[11px] text-slate-400">1 checklist = 1 laporan gedung yang dikirim (per gedung, tanggal &amp; tiket harian). Kotak tanggal yang makin gelap berarti makin banyak checklist di hari itu; arahkan kursor ke kotak untuk melihat tanggalnya.</p>
+          <p className="mt-3 text-[11px] text-meta">1 checklist = 1 laporan gedung yang dikirim (per gedung, tanggal &amp; tiket harian). Kotak tanggal yang makin gelap berarti makin banyak checklist di hari itu; arahkan kursor ke kotak untuk melihat tanggalnya.</p>
         )}
       </div>
 
       {!isLoading && !loadError && inactiveUsers.length > 0 && (
-        <div className="rounded-3xl border border-rose-100 bg-white p-5 shadow-sm">
-          <h4 className="mb-3 flex items-center gap-2 font-black text-rose-600"><UserX size={18} /> Belum checklist di {MONTH_LABELS[month - 1]} {year}</h4>
+        <div className="rounded-lg border border-rose-100 bg-white p-5">
+          <h4 className="mb-3 flex items-center gap-2 font-semibold text-rose-600"><UserX size={18} /> Belum checklist di {MONTH_LABELS[month - 1]} {year}</h4>
           <div className="flex flex-wrap gap-2">
-            {inactiveUsers.map((name) => <span key={name} className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600">{name}</span>)}
+            {inactiveUsers.map((name) => <span key={name} className="rounded-md bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-600">{name}</span>)}
           </div>
-          <p className="mt-3 text-[11px] text-slate-400">Daftar user non-admin yang namanya tidak muncul di checklist {SYSTEM_LABELS[system]}{building !== 'all' ? ` ${building}` : ''} bulan ini.</p>
+          <p className="mt-3 text-[11px] text-meta">Daftar user non-admin yang namanya tidak muncul di checklist {SYSTEM_LABELS[system]}{building !== 'all' ? ` ${building}` : ''} bulan ini.</p>
         </div>
       )}
     </div>

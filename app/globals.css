@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #171717;
+  --background: #F8F7F5;
+  --foreground: #191923;
 }
 
 @theme inline {
@@ -10,6 +10,30 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* BDx design system tokens (palet korporat BDx Data Centers). */
+@theme {
+  --color-canvas: #F8F7F5;
+  --color-line: #DCDCD7;
+  --color-line-strong: #BFBFBF;
+  --color-ink: #191923;
+  --color-text2: #6C6C64;
+  --color-meta: #A0A19C;
+  --color-bdx-navy: #17194A;
+  --color-bdx-blue: #3437DC;
+  --color-bdx-blue-hover: #2A2DB8;
+  --color-bdx-periwinkle: #6770EA;
+  --color-bdx-lime: #DEF044;
+  --color-bdx-lime-2: #E5EB91;
+  --color-sage-1: #C5CAB1;
+  --color-sage-2: #E0E5C7;
+  --color-grey-1: #EEEFEC;
+  --color-grey-2: #C3C4C0;
+  --color-grey-3: #8A8B87;
+  --color-grey-4: #56564F;
+  --color-grey-5: #2B2B28;
+  --color-night: #13171B;
 }
 
 body {
