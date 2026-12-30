@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SECURECHECK",
+  title: "General Inspections",
   description: "Checklist inspeksi harian per gedung",
 };
 

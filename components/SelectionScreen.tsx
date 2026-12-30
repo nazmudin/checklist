@@ -1,7 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Cctv, DoorOpen, ChevronRight } from 'lucide-react';
+import { Cctv, DoorOpen, ChevronRight, ClipboardCheck } from 'lucide-react';
+
+// Ikon per jenis checklist; jenis baru otomatis memakai ikon clipboard.
+const TYPE_ICONS: Record<string, typeof Cctv> = { cctv: Cctv, access: DoorOpen };
 
 // --- DEFINISI TIPE (Biar TypeScript nggak ngamuk) ---
 interface ChecklistType {
@@ -56,7 +59,7 @@ export default function SelectionScreen({
             <p className="mt-1.5 text-sm text-text2">{type.description}</p>
             <div className="mt-auto flex items-end justify-between pt-8">
               <span className="flex items-center gap-1.5 text-sm font-medium text-bdx-blue">Mulai checklist <ChevronRight size={16} className="transition-transform group-hover:translate-x-0.5" /></span>
-              {type.id === 'cctv' ? <Cctv size={30} strokeWidth={1.25} className="text-grey-4" /> : <DoorOpen size={30} strokeWidth={1.25} className="text-grey-4" />}
+              {(() => { const Icon = TYPE_ICONS[type.id] || ClipboardCheck; return <Icon size={30} strokeWidth={1.25} className="text-grey-4" />; })()}
             </div>
           </button>
         ))}

@@ -1409,7 +1409,7 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
           <div className="space-y-6 animate-in fade-in duration-500">
             <div>
               <p className="hidden md:block font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Admin · 04</p><h3 className="text-2xl font-semibold tracking-tight text-ink">Ekspor Laporan Bulanan</h3>
-              <p className="text-sm text-text2">Atur logo &amp; tanda tangan, lalu cetak laporan CCTV / Access Control dan Finding Form ke PDF.</p>
+              <p className="text-sm text-text2">Atur logo &amp; tanda tangan, lalu cetak laporan bulanan tiap sistem dan Finding Form ke PDF.</p>
             </div>
             <div className="bg-white p-6 rounded-lg border border-line max-w-4xl">
               <div className="flex flex-col md:flex-row md:items-center gap-5">

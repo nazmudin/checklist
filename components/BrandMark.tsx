@@ -9,7 +9,7 @@ export default function BrandMark({ compact = false }: { compact?: boolean }) {
         <span className="font-mono text-[6.5px] font-medium tracking-[0.2em] mt-0.5">DATA CENTERS</span>
       </span>
       <span className="h-7 w-px bg-line shrink-0" aria-hidden="true" />
-      <span className={`font-semibold text-ink truncate ${compact ? 'text-sm' : 'text-base'}`}>SecureCheck</span>
+      <span className={`font-semibold text-ink leading-tight ${compact ? 'text-sm' : 'text-[13px] sm:text-base'}`}>General<br className="sm:hidden" /> Inspections</span>
     </span>
   );
 }
