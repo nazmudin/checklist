@@ -36,7 +36,7 @@ interface StatsResult {
 }
 
 const MONTH_LABELS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-const SYSTEM_LABELS: Record<StatSystem, string> = { all: 'CCTV + Access Control', cctv: 'CCTV', access: 'Access Control' };
+const SYSTEM_LABELS: Record<StatSystem, string> = { all: 'Semua Sistem', cctv: 'CCTV', access: 'Access Control' };
 const PAGE_SIZE = 1000;
 const NO_NAME = '(Tanpa nama)';
 
@@ -395,7 +395,7 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
           <div className="flex flex-wrap gap-2">
             {inactiveUsers.map((name) => <span key={name} className="rounded-md bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-600">{name}</span>)}
           </div>
-          <p className="mt-3 text-[11px] text-meta">Daftar user non-admin yang namanya tidak muncul di checklist {SYSTEM_LABELS[system]}{building !== 'all' ? ` ${building}` : ''} bulan ini.</p>
+          <p className="mt-3 text-[11px] text-meta">Daftar user non-admin yang namanya tidak muncul di {system === 'all' ? 'checklist mana pun' : `checklist ${SYSTEM_LABELS[system]}`}{building !== 'all' ? ` ${building}` : ''} bulan ini.</p>
         </div>
       )}
     </div>

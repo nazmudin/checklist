@@ -202,7 +202,7 @@ export default function App() {
 
       <footer className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 pb-8">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line pt-4 text-[11px] text-meta">
-          <span className="font-medium text-bdx-navy">BDx Data Centers <span className="text-meta font-normal">· SecureCheck</span></span>
+          <span className="font-medium text-bdx-navy">BDx Data Centers <span className="text-meta font-normal">· General Inspections</span></span>
           <span className="font-mono">Private &amp; Confidential</span>
         </div>
       </footer>

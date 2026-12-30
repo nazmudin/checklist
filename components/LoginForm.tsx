@@ -33,7 +33,7 @@ export default function LoginForm({
           <span className="font-mono text-[8px] font-medium tracking-[0.2em] mt-1">DATA CENTERS</span>
         </span>
         <div>
-          <span className="inline-block bg-bdx-lime px-1.5 py-0.5 font-mono text-[11px] font-medium text-black">SecureCheck</span>
+          <span className="inline-block bg-bdx-lime px-1.5 py-0.5 font-mono text-[11px] font-medium text-black">General Inspections</span>
           <h2 className="mt-5 max-w-md text-[40px] font-semibold leading-[1.05] tracking-tight">Semua checklist inspeksi harian dalam satu tempat.</h2>
           <p className="mt-4 max-w-md text-grey-2">Isi checklist per gedung, catat finding secara otomatis, dan cetak laporan bulanan ke PDF.</p>
           <div className="mt-10 grid max-w-md grid-cols-3 gap-4 border-t border-grey-5 pt-5 font-mono text-[11px] uppercase tracking-wider text-grey-2">
