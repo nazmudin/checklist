@@ -1,13 +1,14 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles, Files, PenLine } from 'lucide-react';
+import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Loader2, Shield, Upload, RotateCcw, KeyRound, Eye, EyeOff, WandSparkles, Files, PenLine, Trophy } from 'lucide-react';
 // Import tipe data dari bapaknya (page.tsx)
 import { ChecklistType, AppUser } from '@/app/page';
 import DataManager from '@/components/DataManager';
 import { callAdminApi, generateReadablePassword } from '@/lib/adminApi';
 import { isImageDataUrl, prepareUploadedSignature, readStoredSignature } from '@/lib/signatureImage';
 import SignaturePadModal from '@/components/SignaturePadModal';
+import InspectorStats from '@/components/InspectorStats';
 
 interface AdminDashboardProps {
   currentUser: AppUser | null;
@@ -747,7 +748,7 @@ const buildReportBundleDocument = ({ documentTitle, heading, bundles, notes, inc
 };
 
 export default function AdminDashboard({ currentUser, checklistTypes }: AdminDashboardProps) {
-  const [adminView, setAdminView] = useState<'users' | 'items' | 'data' | 'reports'>('users');
+  const [adminView, setAdminView] = useState<'users' | 'items' | 'data' | 'reports' | 'stats'>('users');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [cctvBuildings, setCctvBuildings] = useState<string[]>([]);
@@ -1312,6 +1313,7 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
             <li><button onClick={() => { setAdminView('items'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'items' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Settings size={20} /> Item</button></li>
             <li><button onClick={() => { setAdminView('data'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'data' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Database size={20} /> Data Purging</button></li>
             <li><button onClick={() => { setAdminView('reports'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'reports' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Printer size={20} /> Cetak Laporan</button></li>
+            <li><button onClick={() => { setAdminView('stats'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'stats' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Trophy size={20} /> Statistik Petugas</button></li>
           </ul>
         </div>
       </div>
@@ -1353,6 +1355,11 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
               )}
             </div>
           </div>
+        )}
+
+        {/* STATISTIK PETUGAS */}
+        {adminView === 'stats' && (
+          <InspectorStats cctvBuildings={cctvBuildings} accessBuildings={accessBuildings} users={allUsers} />
         )}
 
         {/* REPORTS */}
