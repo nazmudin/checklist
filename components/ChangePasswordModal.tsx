@@ -53,50 +53,50 @@ export default function ChangePasswordModal({ mode, email, onClose, onSuccess }:
     }
   };
 
-  const fieldClass = 'w-full mt-1 bg-slate-50 rounded-xl p-3 font-bold outline-none border border-slate-100 focus:border-[#00005C]';
+  const fieldClass = 'w-full mt-1 bg-canvas rounded-md p-3 font-medium outline-none border border-line focus:border-bdx-blue';
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={handleClose}>
-      <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative text-slate-900" onClick={e => e.stopPropagation()}>
-        <button type="button" onClick={handleClose} aria-label="Tutup" className="absolute right-6 top-6 text-slate-400 hover:text-rose-500"><X size={24} /></button>
+      <div className="bg-white rounded-lg p-8 w-full max-w-md relative text-ink" onClick={e => e.stopPropagation()}>
+        <button type="button" onClick={handleClose} aria-label="Tutup" className="absolute right-6 top-6 text-meta hover:text-rose-500"><X size={24} /></button>
         <div className="flex items-center gap-3 mb-2">
-          <div className="p-2.5 rounded-xl bg-blue-50 text-[#00005C]"><KeyRound size={22} /></div>
-          <h3 className="text-2xl font-black text-[#00005C]">{isRecovery ? 'Atur Password Baru' : 'Ganti Password'}</h3>
+          <div className="p-2.5 rounded-md bg-bdx-blue/5 text-ink"><KeyRound size={22} /></div>
+          <h3 className="text-2xl font-semibold text-ink">{isRecovery ? 'Atur Password Baru' : 'Ganti Password'}</h3>
         </div>
-        <p className="text-sm font-bold text-slate-500 mb-6">
+        <p className="text-sm font-medium text-text2 mb-6">
           {isRecovery
             ? 'Anda masuk lewat link reset password. Buat password baru untuk akun ini.'
             : 'Masukkan password saat ini, lalu password baru Anda.'}
         </p>
 
-        {error && <div className="mb-4 p-3 bg-rose-50 text-rose-700 rounded-xl text-sm font-bold border border-rose-200">{error}</div>}
+        {error && <div className="mb-4 p-3 bg-rose-50 text-rose-700 rounded-md text-sm font-medium border border-rose-200">{error}</div>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {!isRecovery && (
             <div>
-              <label className="text-xs font-bold text-slate-500 uppercase">Password Saat Ini</label>
+              <label className="text-xs font-medium text-text2 uppercase font-mono">Password Saat Ini</label>
               <input type={inputType} required autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className={fieldClass} />
             </div>
           )}
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-500 uppercase">Password Baru</label>
-              <button type="button" onClick={() => setShowPasswords(v => !v)} className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1">
+              <label className="text-xs font-medium text-text2 uppercase font-mono">Password Baru</label>
+              <button type="button" onClick={() => setShowPasswords(v => !v)} className="text-xs font-medium text-bdx-blue hover:underline flex items-center gap-1">
                 {showPasswords ? <><EyeOff size={14} /> Sembunyikan</> : <><Eye size={14} /> Tampilkan</>}
               </button>
             </div>
             <input type={inputType} required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`} value={newPassword} onChange={e => setNewPassword(e.target.value)} className={fieldClass} />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-500 uppercase">Ulangi Password Baru</label>
+            <label className="text-xs font-medium text-text2 uppercase font-mono">Ulangi Password Baru</label>
             <input type={inputType} required autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className={`${fieldClass} ${isMismatch ? '!border-rose-300' : ''}`} />
-            {isMismatch && <p className="mt-1 text-xs font-bold text-rose-600">Password tidak sama.</p>}
+            {isMismatch && <p className="mt-1 text-xs font-medium text-rose-600">Password tidak sama.</p>}
           </div>
-          <button type="submit" disabled={isSaving} className="w-full bg-[#00005C] text-white p-4 rounded-xl font-bold flex justify-center items-center gap-2 mt-6 disabled:opacity-50">
-            {isSaving ? <Loader2 className="animate-spin" /> : <><KeyRound size={18} /> SIMPAN PASSWORD BARU</>}
+          <button type="submit" disabled={isSaving} className="w-full bg-bdx-blue text-white p-4 rounded-md font-medium flex justify-center items-center gap-2 mt-6 disabled:opacity-50">
+            {isSaving ? <Loader2 className="animate-spin" /> : <><KeyRound size={18} /> Simpan Password Baru</>}
           </button>
           {isRecovery && (
-            <button type="button" onClick={handleClose} disabled={isSaving} className="w-full text-sm font-bold text-slate-400 hover:text-slate-600">Nanti saja</button>
+            <button type="button" onClick={handleClose} disabled={isSaving} className="w-full text-sm font-medium text-meta hover:text-grey-4">Nanti saja</button>
           )}
         </form>
       </div>

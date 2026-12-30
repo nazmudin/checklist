@@ -267,31 +267,35 @@ export default function DataManager() {
     : ['submission_date', 'inspector_name', 'building', 'asset_code', 'checkpoint', 'status', 'notes', 'ticket_number', TICKET_COLUMN];
 
   return (
-    <div className="bg-white rounded-[2rem] border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-500">
+    <div className="bg-white rounded-lg border border-line overflow-hidden animate-in fade-in zoom-in-95 duration-500">
       
       {/* HEADER TABS */}
-      <div className="bg-[#00005C] p-6 text-white flex justify-between items-center relative z-30">
-        <div className="flex gap-2 bg-white/10 p-1 rounded-2xl w-full max-w-fit">
-          <button onClick={() => setActiveTab('assets')} className={`px-6 py-2 rounded-xl font-bold transition-all flex items-center gap-2 ${activeTab === 'assets' ? 'bg-white text-[#00005C] shadow-lg' : 'hover:bg-white/20'}`}><HardDrive size={18}/> Master Assets</button>
-          <button onClick={() => setActiveTab('logs')} className={`px-6 py-2 rounded-xl font-bold transition-all flex items-center gap-2 ${activeTab === 'logs' ? 'bg-white text-[#00005C] shadow-lg' : 'hover:bg-white/20'}`}><Database size={18}/> Data Logs</button>
+      <div className="bg-white border-b border-line p-4 sm:p-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between relative z-30">
+        <div>
+          <p className="hidden md:block font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Admin · 02</p>
+          <h3 className="text-2xl font-semibold tracking-tight text-ink">Item &amp; Data</h3>
+        </div>
+        <div className="flex rounded-md border border-line p-0.5 w-full sm:w-auto">
+          <button onClick={() => setActiveTab('assets')} className={`flex-1 sm:flex-none justify-center whitespace-nowrap px-2 sm:px-5 py-2 rounded-[5px] text-sm font-medium transition-colors flex items-center gap-2 ${activeTab === 'assets' ? 'bg-bdx-blue text-white' : 'text-grey-4 hover:bg-grey-1'}`}><HardDrive size={17} strokeWidth={1.75}/> Master Assets</button>
+          <button onClick={() => setActiveTab('logs')} className={`flex-1 sm:flex-none justify-center whitespace-nowrap px-2 sm:px-5 py-2 rounded-[5px] text-sm font-medium transition-colors flex items-center gap-2 ${activeTab === 'logs' ? 'bg-bdx-blue text-white' : 'text-grey-4 hover:bg-grey-1'}`}><Database size={17} strokeWidth={1.75}/> Data Logs</button>
         </div>
       </div>
 
       {/* FILTER PANEL */}
-      <div className="p-6 border-b border-slate-100 bg-slate-50 flex flex-col gap-5 relative z-20">
+      <div className="p-4 sm:p-6 border-b border-line bg-canvas flex flex-col gap-5 relative z-20">
         
         {/* BARIS ATAS: Kumpulan Filter Dinamis */}
         <div className="flex flex-wrap items-center gap-3">
           
           {/* KAPSUL FILTER SISTEM (FIXED) */}
-          <div className="flex items-center bg-white border border-blue-300 rounded-full overflow-hidden shadow-sm focus-within:ring-2 focus-within:ring-[#00005C]/30 focus-within:border-[#00005C] transition-all ring-2 ring-blue-500/10">
-            <span className="px-4 py-2.5 bg-blue-50 border-r border-blue-200 text-[10px] font-black uppercase tracking-widest text-blue-700 whitespace-nowrap">
+          <div className="flex items-center bg-white border border-bdx-blue rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-bdx-blue/20 transition-all">
+            <span className="px-3 py-2.5 bg-bdx-blue text-[10px] font-medium uppercase tracking-wider text-white whitespace-nowrap font-mono">
               SYSTEM:
             </span>
             <select
               value={systemType}
               onChange={(e) => setSystemType(e.target.value as 'cctv' | 'access')}
-              className="px-3 py-2.5 text-sm font-black text-[#00005C] outline-none bg-transparent cursor-pointer min-w-[130px]"
+              className="px-3 py-2.5 text-sm font-semibold text-ink outline-none bg-transparent cursor-pointer min-w-[130px]"
             >
               <option value="cctv">CCTV System</option>
               <option value="access">Access Control</option>
@@ -300,14 +304,14 @@ export default function DataManager() {
           
           {/* TOMBOL ADD CRITERIA */}
           <div className="relative">
-            <button onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)} className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 rounded-full font-black text-slate-700 hover:bg-slate-100 hover:text-[#00005C] shadow-sm text-xs uppercase tracking-widest transition-all">
+            <button onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)} className="flex items-center gap-2 px-5 py-2.5 bg-white border border-line-strong rounded-md font-semibold text-grey-4 hover:bg-grey-1 hover:text-ink text-xs uppercase tracking-wider transition-all font-mono">
               <Plus size={16} strokeWidth={3} /> Add Criteria
             </button>
 
            {/* DROPDOWN MENU */}
             {isFilterMenuOpen && (
-              <div className="absolute top-full left-0 mt-2 w-64 bg-white border border-slate-200 shadow-2xl rounded-xl p-2 z-50 max-h-[300px] overflow-y-auto animate-in fade-in slide-in-from-top-2">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-2 pt-2">Filter Columns</p>
+              <div className="absolute top-full left-0 mt-2 w-64 bg-white border border-line rounded-md p-2 z-50 max-h-[300px] overflow-y-auto animate-in fade-in slide-in-from-top-2">
+                <p className="text-[10px] font-semibold text-meta uppercase tracking-wider mb-2 px-2 pt-2 font-mono">Filter Columns</p>
                 
                 {/* LOGIKA PINTAR: Saring pilihan dropdown berdasarkan Tab yang aktif */}
                 {FILTER_COLUMNS.filter(col => {
@@ -316,9 +320,9 @@ export default function DataManager() {
                   }
                   return true; // Kalau di tab Logs, tampilkan semua
                 }).map(col => (
-                  <label key={col.id} className="flex items-center gap-3 px-3 py-2 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
-                    <input type="checkbox" checked={activeFilters.includes(col.id)} onChange={() => toggleFilter(col.id)} className="w-4 h-4 rounded border-slate-300 text-[#00005C] focus:ring-[#00005C]" />
-                    <span className="text-sm font-bold text-slate-700">{col.label}</span>
+                  <label key={col.id} className="flex items-center gap-3 px-3 py-2 hover:bg-canvas rounded-md cursor-pointer transition-colors">
+                    <input type="checkbox" checked={activeFilters.includes(col.id)} onChange={() => toggleFilter(col.id)} className="w-4 h-4 rounded border-line-strong text-ink focus:ring-bdx-blue" />
+                    <span className="text-sm font-medium text-grey-4">{col.label}</span>
                   </label>
                 ))}
 
@@ -336,9 +340,9 @@ export default function DataManager() {
 
             return (
               <React.Fragment key={colId}>
-                {index > 0 && <span className="text-slate-400 font-black text-sm">&amp;</span>}
-                <div className="flex items-center bg-white border border-slate-300 rounded-full overflow-hidden shadow-sm focus-within:ring-2 focus-within:ring-[#00005C]/30 focus-within:border-[#00005C] transition-all">
-                  <span className="px-4 py-2.5 bg-slate-100 border-r border-slate-200 text-[10px] font-black uppercase tracking-widest text-slate-600 whitespace-nowrap">
+                {index > 0 && <span className="text-meta font-semibold text-sm">&amp;</span>}
+                <div className="flex items-center bg-white border border-line-strong rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-bdx-blue/30 focus-within:border-bdx-blue transition-all">
+                  <span className="px-4 py-2.5 bg-grey-1 border-r border-line text-[10px] font-semibold uppercase tracking-wider text-grey-4 whitespace-nowrap font-mono">
                     {colDef.label}:
                   </span>
 
@@ -346,7 +350,7 @@ export default function DataManager() {
                     <select
                       value={filterValues[colId] || ''}
                       onChange={(e) => setFilterValues({...filterValues, [colId]: e.target.value})}
-                      className="px-3 py-2.5 text-sm font-bold text-[#00005C] outline-none bg-transparent cursor-pointer min-w-[100px]"
+                      className="px-3 py-2.5 text-sm font-medium text-ink outline-none bg-transparent cursor-pointer min-w-[100px]"
                     >
                       <option value="">Any</option>
                       <option value="OK">OK</option>
@@ -357,7 +361,7 @@ export default function DataManager() {
                       type="date"
                       value={filterValues[colId] || ''}
                       onChange={(e) => setFilterValues({...filterValues, [colId]: e.target.value})}
-                      className="px-3 py-2.5 text-sm font-bold text-[#00005C] outline-none bg-transparent"
+                      className="px-3 py-2.5 text-sm font-medium text-ink outline-none bg-transparent"
                     />
                   ) : (
                     <input
@@ -365,11 +369,11 @@ export default function DataManager() {
                       placeholder="Any..."
                       value={filterValues[colId] || ''}
                       onChange={(e) => setFilterValues({...filterValues, [colId]: e.target.value})}
-                      className="px-3 py-2.5 text-sm font-bold text-[#00005C] outline-none bg-transparent w-28 focus:w-48 transition-all"
+                      className="px-3 py-2.5 text-sm font-medium text-ink outline-none bg-transparent w-28 focus:w-48 transition-all"
                     />
                   )}
 
-                  <button onClick={() => toggleFilter(colId)} className="px-3 py-2.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors border-l border-slate-100">
+                  <button onClick={() => toggleFilter(colId)} className="px-3 py-2.5 text-meta hover:text-rose-500 hover:bg-rose-50 transition-colors border-l border-line">
                     <X size={14} strokeWidth={3} />
                   </button>
                 </div>
@@ -379,22 +383,22 @@ export default function DataManager() {
 
           {/* TOMBOL CLEAR ALL */}
           {Object.keys(filterValues).length > 0 && (
-            <button onClick={() => setFilterValues({})} className="p-2 text-slate-400 hover:text-[#00005C] transition-colors ml-2" title="Reset Filters">
+            <button onClick={() => setFilterValues({})} className="p-2 text-meta hover:text-ink transition-colors ml-2" title="Reset Filters">
               <RefreshCw size={18} />
             </button>
           )}
         </div>
 
         {/* BARIS BAWAH: Indikator Hasil & Tombol Aksi */}
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4 pt-3 mt-2 border-t border-slate-200/60 relative z-10">
+        <div className="flex flex-col md:flex-row justify-between items-center gap-4 pt-3 mt-2 border-t border-line/60 relative z-10">
           <div className="flex items-center gap-3 self-start md:self-center">
-            <div className="p-2 bg-[#00005C]/10 text-[#00005C] rounded-lg">
+            <div className="p-2 bg-bdx-blue/10 text-ink rounded-md">
               {isLoading ? <Loader2 size={18} className="animate-spin" /> : <Database size={18} />}
             </div>
-            <div className="text-sm font-bold text-slate-500">
-              Ditemukan <span className="text-[#00005C] text-base font-black bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-sm mx-1">{totalCount.toLocaleString('id-ID')}</span> data
+            <div className="text-sm font-medium text-text2">
+              Ditemukan <span className="text-ink text-base font-semibold bg-white px-2 py-0.5 rounded-md border border-line mx-1">{totalCount.toLocaleString('id-ID')}</span> data
               {totalCount > data.length && (
-                <span className="block text-xs font-medium text-slate-400">Tabel menampilkan {data.length.toLocaleString('id-ID')} data terbaru</span>
+                <span className="block text-xs font-medium text-meta">Tabel menampilkan {data.length.toLocaleString('id-ID')} data terbaru</span>
               )}
             </div>
           </div>
@@ -404,65 +408,65 @@ export default function DataManager() {
               onClick={openBulkDelete}
               disabled={!hasActiveFilter || totalCount === 0 || isLoading}
               title={hasActiveFilter ? 'Hapus semua data yang cocok dengan filter' : 'Pasang filter dulu untuk memakai Hapus Semua'}
-              className="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white px-6 h-12 rounded-xl font-black flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100"
+              className="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white px-6 h-12 rounded-md font-semibold flex items-center justify-center gap-2 transition-all active:scale-95 disabled:bg-grey-1 disabled:text-meta disabled:cursor-not-allowed disabled:active:scale-100"
             >
-              <Trash2 size={18} /> HAPUS SEMUA{hasActiveFilter && totalCount > 0 ? ` (${totalCount.toLocaleString('id-ID')})` : ''}
+              <Trash2 size={18} /> Hapus Semua{hasActiveFilter && totalCount > 0 ? ` (${totalCount.toLocaleString('id-ID')})` : ''}
             </button>
             {activeTab === 'logs' && (
-              <button onClick={() => setIsReplaceModalOpen(true)} className="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-white px-6 h-12 rounded-xl font-black flex items-center justify-center gap-2 transition-all shadow-md active:scale-95">
-                <RefreshCw size={18} /> REPLACE TIKET
+              <button onClick={() => setIsReplaceModalOpen(true)} className="w-full sm:w-auto bg-ink hover:bg-black text-white px-6 h-12 rounded-md font-semibold flex items-center justify-center gap-2 transition-all active:scale-95">
+                <RefreshCw size={18} /> Replace Tiket
               </button>
             )}
-            <button onClick={() => openModal()} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-6 h-12 rounded-xl font-black flex items-center justify-center gap-2 transition-all shadow-md active:scale-95">
-              <Plus size={18} /> TAMBAH DATA
+            <button onClick={() => openModal()} className="w-full sm:w-auto bg-bdx-blue hover:bg-bdx-blue text-white px-6 h-12 rounded-md font-semibold flex items-center justify-center gap-2 transition-all active:scale-95">
+              <Plus size={18} /> Tambah Data
             </button>
           </div>
         </div>
       </div>
 
            {/* TABEL DATA - VERSI RAPIH & ENTERPRISE */}
-      <div className="overflow-x-auto min-h-[400px] relative z-10 border border-slate-200 rounded-2xl shadow-sm bg-white mx-6 mb-6">
+      <div className="overflow-x-auto min-h-[400px] relative z-10 border border-line rounded-lg bg-white mx-3 mb-3 sm:mx-6 sm:mb-6">
         {isLoading ? (
-          <div className="flex justify-center items-center h-64 text-[#00005C]"><Loader2 className="animate-spin" size={40} /></div>
+          <div className="flex justify-center items-center h-64 text-ink"><Loader2 className="animate-spin" size={40} /></div>
         ) : data.length === 0 ? (
-          <div className="flex flex-col justify-center items-center h-64 text-slate-400 space-y-2">
+          <div className="flex flex-col justify-center items-center h-64 text-meta space-y-2">
             <Filter size={48} strokeWidth={1} />
-            <p className="font-bold italic">Tidak ada data yang cocok dengan kriteria filter.</p>
+            <p className="font-medium italic">Tidak ada data yang cocok dengan kriteria filter.</p>
           </div>
         ) : (
           <table className="w-full text-left text-sm border-collapse">
-            <thead className="bg-[#00005C] text-white font-black uppercase tracking-widest text-[10px]">
+            <thead className="bg-white text-grey-4 font-medium uppercase tracking-wider text-[10px] font-mono">
               <tr>
                 {formFields.map(field => (
                   <th 
                     key={field} 
-                    className={`px-6 py-4 border-b border-[#00005C] ${field === 'notes' || field === 'asset_name' ? 'min-w-[250px]' : 'whitespace-nowrap'}`}
+                    className={`px-6 py-4 border-b border-ink ${field === 'notes' || field === 'asset_name' ? 'min-w-[250px]' : 'whitespace-nowrap'}`}
                   >
                     {field.replace('_', ' ')}
                   </th>
                 ))}
                 {/* Header Kolom Aksi (Sticky Right) */}
-                <th className="px-6 py-4 text-center sticky right-0 bg-[#00005C] z-20 shadow-[-10px_0_15px_-3px_rgba(0,0,0,0.2)] border-b border-[#00005C]">
+                <th className="px-6 py-4 text-center sticky right-0 bg-white z-20 border-b border-ink border-l border-line">
                   Aksi
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {paginatedData.map((item, idx) => (
-                <tr key={idx} className="hover:bg-blue-50/50 transition-colors group">
+                <tr key={idx} className="hover:bg-canvas transition-colors group">
                   {formFields.map(field => (
                     <td 
                       key={field} 
-                      className={`px-6 py-4 text-xs text-slate-700 ${
+                      className={`px-6 py-4 text-xs text-grey-4 ${
                         field === 'notes' || field === 'asset_name' 
                           ? 'whitespace-normal min-w-[250px] leading-relaxed font-medium' // Catatan boleh turun baris
                           : field === 'asset_code' || field === 'ticket_number' || field === 'daily_ticket' 
-                            ? 'whitespace-nowrap text-[#00005C] font-black' // Kode Aset & Tiket dibikin tebal & biru
-                            : 'whitespace-nowrap font-bold' // Sisanya sebaris
+                            ? 'whitespace-nowrap text-ink font-semibold' // Kode Aset & Tiket dibikin tebal & biru
+                            : 'whitespace-nowrap font-medium' // Sisanya sebaris
                       }`}
                     >
                       {field === 'status' ? (
-                        <span className={`px-3 py-1.5 rounded-md text-[10px] font-black uppercase tracking-wider shadow-sm border ${item[field] === 'OK' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                        <span className={`px-3 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider border font-mono ${item[field] === 'OK' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                           {item[field]}
                         </span>
                       ) : (
@@ -471,10 +475,10 @@ export default function DataManager() {
                     </td>
                   ))}
                   {/* Sel Kolom Aksi (Sticky Right) */}
-                  <td className="px-6 py-4 text-center sticky right-0 bg-white group-hover:bg-blue-50/50 transition-colors z-10 shadow-[-10px_0_15px_-3px_rgba(0,0,0,0.05)] border-l border-slate-100">
+                  <td className="px-6 py-4 text-center sticky right-0 bg-white group-hover:bg-canvas transition-colors z-10 border-l border-line">
                     <div className="flex justify-center gap-2">
-                      <button onClick={() => openModal(item)} className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-colors shadow-sm"><Edit size={16} /></button>
-                      <button onClick={() => handleDelete(item.id)} className="p-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-colors shadow-sm"><Trash2 size={16} /></button>
+                      <button onClick={() => openModal(item)} aria-label={`Edit ${item.asset_code || 'data'}`} title="Edit" className="p-2 bg-bdx-blue/5 text-bdx-blue hover:bg-bdx-blue hover:text-white rounded-md transition-colors"><Edit size={16} /></button>
+                      <button onClick={() => handleDelete(item.id)} aria-label={`Hapus ${item.asset_code || 'data'}`} title="Hapus" className="p-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-md transition-colors"><Trash2 size={16} /></button>
                     </div>
                   </td>
                 </tr>
@@ -486,41 +490,41 @@ export default function DataManager() {
 
       {/* PAGINATION CONTROLS */}
       {!isLoading && totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 bg-slate-50 border-t border-slate-100 gap-4 relative z-10">
-          <span className="text-sm font-bold text-slate-500">
-            Menampilkan <span className="text-[#00005C]">{(currentPage - 1) * itemsPerPage + 1}</span> - <span className="text-[#00005C]">{Math.min(currentPage * itemsPerPage, data.length)}</span> dari <span className="text-[#00005C]">{data.length}</span> data
+        <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 bg-canvas border-t border-line gap-4 relative z-10">
+          <span className="text-sm font-medium text-text2">
+            Menampilkan <span className="text-ink">{(currentPage - 1) * itemsPerPage + 1}</span> - <span className="text-ink">{Math.min(currentPage * itemsPerPage, data.length)}</span> dari <span className="text-ink">{data.length}</span> data
           </span>
           <div className="flex items-center gap-2">
-            <button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1} className="p-2 rounded-xl bg-white border border-slate-200 text-[#00005C] hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"><ChevronLeft size={20} /></button>
-            <div className="flex gap-1"><span className="text-sm font-black bg-[#00005C] text-white px-3 py-1 rounded-lg">{currentPage}</span><span className="text-sm font-black text-[#00005C] px-2 py-1">/</span><span className="text-sm font-black text-slate-400 px-2 py-1">{totalPages}</span></div>
-            <button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages} className="p-2 rounded-xl bg-white border border-slate-200 text-[#00005C] hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"><ChevronRight size={20} /></button>
+            <button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1} className="p-2 rounded-md bg-white border border-line text-ink hover:bg-grey-1 disabled:opacity-50 disabled:cursor-not-allowed transition-all"><ChevronLeft size={20} /></button>
+            <div className="flex gap-1"><span className="text-sm font-semibold bg-bdx-blue text-white px-3 py-1 rounded-md">{currentPage}</span><span className="text-sm font-semibold text-ink px-2 py-1">/</span><span className="text-sm font-semibold text-meta px-2 py-1">{totalPages}</span></div>
+            <button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages} className="p-2 rounded-md bg-white border border-line text-ink hover:bg-grey-1 disabled:opacity-50 disabled:cursor-not-allowed transition-all"><ChevronRight size={20} /></button>
           </div>
         </div>
       )}
 
       {/* MODAL EDIT/CREATE */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-[#00005C]/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleSave} className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-300">
-            <div className="bg-[#00005C] p-6 text-white flex justify-between items-center">
-              <h3 className="font-black text-xl uppercase tracking-widest">{editingItem ? 'EDIT DATA' : 'TAMBAH DATA BARU'}</h3>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="bg-white rounded-lg w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+            <div className="bg-white border-b border-line p-6 text-ink flex justify-between items-center">
+              <h3 className="font-semibold text-xl">{editingItem ? 'Edit Data' : 'Tambah Data Baru'}</h3>
               <button type="button" onClick={() => setIsModalOpen(false)} className="hover:rotate-90 transition-transform"><X size={24} /></button>
             </div>
             <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto">
               {formFields.map(field => (
                 <div key={field} className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{field.replace('_', ' ')}</label>
+                  <label className="text-[10px] font-semibold text-text2 uppercase tracking-wider font-mono">{field.replace('_', ' ')}</label>
                   {field === 'status' ? (
-                    <select value={formData[field] || 'OK'} onChange={(e) => setFormData({...formData, [field]: e.target.value})} className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 font-bold text-[#00005C] outline-none"><option value="OK">OK</option><option value="Issue">Issue</option></select>
+                    <select value={formData[field] || 'OK'} onChange={(e) => setFormData({...formData, [field]: e.target.value})} className="w-full bg-canvas border border-line rounded-md py-3 px-4 font-medium text-ink outline-none"><option value="OK">OK</option><option value="Issue">Issue</option></select>
                   ) : (
-                    <input type={field.includes('date') ? 'date' : 'text'} required={field !== 'notes' && field !== TICKET_COLUMN} value={formData[field] || ''} onChange={(e) => setFormData({...formData, [field]: e.target.value})} className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 font-bold text-[#00005C] focus:ring-2 focus:ring-[#00005C]/20 outline-none" />
+                    <input type={field.includes('date') ? 'date' : 'text'} required={field !== 'notes' && field !== TICKET_COLUMN} value={formData[field] || ''} onChange={(e) => setFormData({...formData, [field]: e.target.value})} className="w-full bg-canvas border border-line rounded-md py-3 px-4 font-medium text-ink focus:ring-2 focus:ring-bdx-blue/20 outline-none" />
                   )}
                 </div>
               ))}
             </div>
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-              <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3 font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors">Batal</button>
-              <button type="submit" disabled={isSaving} className="bg-[#00005C] hover:bg-blue-900 text-white px-8 py-3 rounded-xl font-black shadow-lg flex items-center gap-2 disabled:opacity-50">{isSaving ? <Loader2 className="animate-spin" size={20}/> : <Database size={20}/>}SIMPAN DATA</button>
+            <div className="p-6 bg-canvas border-t border-line flex justify-end gap-3">
+              <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3 font-medium text-text2 hover:bg-grey-1 rounded-md transition-colors">Batal</button>
+              <button type="submit" disabled={isSaving} className="bg-bdx-blue hover:bg-bdx-blue-hover text-white px-8 py-3 rounded-md font-semibold flex items-center gap-2 disabled:opacity-50">{isSaving ? <Loader2 className="animate-spin" size={20}/> : <Database size={20}/>}SIMPAN DATA</button>
             </div>
           </form>
         </div>
@@ -535,33 +539,33 @@ export default function DataManager() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="bulk-delete-title"
-            className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300 border-4 border-rose-600"
+            className="bg-white rounded-lg w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300 border-4 border-rose-600"
           >
             <div className="bg-rose-600 p-6 text-white flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <Trash2 size={24} />
-                <h3 id="bulk-delete-title" className="font-black text-xl uppercase tracking-widest">HAPUS SEMUA</h3>
+                <h3 id="bulk-delete-title" className="font-semibold text-xl">Hapus Semua</h3>
               </div>
               <button type="button" onClick={closeBulkDelete} disabled={isBulkDeleting} aria-label="Tutup" className="hover:rotate-90 transition-transform disabled:opacity-40"><X size={24} /></button>
             </div>
 
             <div className="p-8 space-y-5">
-              <div className="flex gap-3 p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-bold leading-relaxed">
+              <div className="flex gap-3 p-4 bg-rose-50 border border-rose-200 rounded-md text-rose-700 text-xs font-medium leading-relaxed">
                 <AlertTriangle size={18} className="shrink-0" />
                 <span>
-                  <span className="text-base font-black">{totalCount.toLocaleString('id-ID')}</span> data di <b>{tableLabel}</b> yang cocok dengan filter akan dihapus permanen dan tidak bisa dikembalikan.
+                  <span className="text-base font-semibold">{totalCount.toLocaleString('id-ID')}</span> data di <b>{tableLabel}</b> yang cocok dengan filter akan dihapus permanen dan tidak bisa dikembalikan.
                 </span>
               </div>
 
               <div className="space-y-2">
-                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Filter aktif</p>
+                <p className="text-[10px] font-semibold text-text2 uppercase tracking-wider font-mono">Filter aktif</p>
                 <div className="flex flex-wrap gap-2">
                   {effectiveFilters.map(([key, value]) => {
                     const label = FILTER_COLUMNS.find(col => col.id === key)?.label || key;
                     const isExact = key === 'status' || key === 'submission_date';
                     return (
-                      <span key={key} className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-full text-xs font-bold text-slate-700">
-                        {label} {isExact ? '=' : 'mengandung'} <span className="text-[#00005C] font-black">&quot;{value.trim()}&quot;</span>
+                      <span key={key} className="px-2 py-1 bg-grey-1 border border-line rounded-[3px] font-mono text-[11px] font-medium text-grey-4">
+                        {label} {isExact ? '=' : 'mengandung'} <span className="text-ink font-semibold">&quot;{value.trim()}&quot;</span>
                       </span>
                     );
                   })}
@@ -569,7 +573,7 @@ export default function DataManager() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="bulk-delete-confirm" className="text-xs font-black text-slate-500 uppercase tracking-widest">
+                <label htmlFor="bulk-delete-confirm" className="text-xs font-semibold text-text2 uppercase tracking-wider font-mono">
                   Ketik <span className="text-rose-600">{BULK_DELETE_CONFIRM_WORD}</span> untuk konfirmasi
                 </label>
                 <input
@@ -581,16 +585,16 @@ export default function DataManager() {
                   onChange={(e) => setBulkDeleteConfirmText(e.target.value)}
                   disabled={isBulkDeleting}
                   placeholder={BULK_DELETE_CONFIRM_WORD}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 font-black tracking-widest text-rose-700 focus:ring-2 focus:ring-rose-500/30 outline-none"
+                  className="w-full bg-canvas border border-line rounded-md py-3 px-4 font-semibold tracking-widest text-rose-700 focus:ring-2 focus:ring-rose-500/30 outline-none"
                 />
               </div>
 
               {bulkDeleteProgress && (
                 <div className="space-y-2" role="status">
-                  <p className="text-xs font-bold text-slate-500">
+                  <p className="text-xs font-medium text-text2">
                     {bulkDeleteProgress.stage === 'collect' ? 'Mengumpulkan data' : 'Menghapus'} {bulkDeleteProgress.done.toLocaleString('id-ID')} / {bulkDeleteProgress.total.toLocaleString('id-ID')}...
                   </p>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-2 bg-grey-1 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-rose-600 transition-all"
                       style={{ width: `${bulkDeleteProgress.stage === 'delete' && bulkDeleteProgress.total > 0 ? Math.round((bulkDeleteProgress.done / bulkDeleteProgress.total) * 100) : 5}%` }}
@@ -600,12 +604,12 @@ export default function DataManager() {
               )}
             </div>
 
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-              <button type="button" onClick={closeBulkDelete} disabled={isBulkDeleting} className="px-6 py-3 font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors disabled:opacity-40">Batal</button>
+            <div className="p-6 bg-canvas border-t border-line flex justify-end gap-3">
+              <button type="button" onClick={closeBulkDelete} disabled={isBulkDeleting} className="px-6 py-3 font-medium text-text2 hover:bg-grey-1 rounded-md transition-colors disabled:opacity-40">Batal</button>
               <button
                 type="submit"
                 disabled={isBulkDeleting || bulkDeleteConfirmText.trim().toUpperCase() !== BULK_DELETE_CONFIRM_WORD}
-                className="bg-rose-600 hover:bg-rose-700 text-white px-6 py-3 rounded-xl font-black shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="bg-rose-600 hover:bg-rose-700 text-white px-6 py-3 rounded-md font-semibold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isBulkDeleting ? <Loader2 className="animate-spin" size={20} /> : <Trash2 size={20} />}
                 HAPUS {totalCount.toLocaleString('id-ID')} DATA
@@ -617,43 +621,43 @@ export default function DataManager() {
 
       {/* MODAL BULK REPLACE TIKET */}
       {isReplaceModalOpen && (
-        <div className="fixed inset-0 bg-amber-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleBulkReplace} className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300 border-4 border-amber-500">
-            <div className="bg-amber-500 p-6 text-white flex justify-between items-center">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleBulkReplace} className="bg-white rounded-lg w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300 border border-line">
+            <div className="bg-white border-b border-line p-6 text-ink flex justify-between items-center">
               <div className="flex items-center gap-2">
-                <RefreshCw size={24} />
-                <h3 className="font-black text-xl uppercase tracking-widest">REPLACE TIKET</h3>
+                <RefreshCw size={22} strokeWidth={1.75} className="text-grey-4" />
+                <h3 className="font-semibold text-xl">Replace Tiket</h3>
               </div>
               <button type="button" onClick={() => setIsReplaceModalOpen(false)} className="hover:rotate-90 transition-transform"><X size={24} /></button>
             </div>
             
             <div className="p-8 space-y-6">
-              <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-700 text-xs font-bold leading-relaxed">
+              <div className="p-4 bg-bdx-lime/30 border border-bdx-lime rounded-md text-ink text-xs font-medium leading-relaxed">
                 Fitur ini akan mencari semua baris dengan nomor tiket lama dan menimpanya dengan nomor tiket baru di database secara instan.
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-black text-slate-500 uppercase tracking-widest">Nomor Tiket Lama (Salah)</label>
+                <label className="text-xs font-semibold text-text2 uppercase tracking-wider font-mono">Nomor Tiket Lama (Salah)</label>
                 <input 
                   type="text" required placeholder="Contoh: C-615986"
                   value={oldTicket} onChange={(e) => setOldTicket(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 font-bold text-slate-700 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  className="w-full bg-canvas border border-line rounded-md py-3 px-4 font-medium text-grey-4 focus:ring-2 focus:ring-bdx-blue/20 outline-none"
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-black text-amber-600 uppercase tracking-widest">Nomor Tiket Baru (Benar)</label>
+                <label className="text-xs font-semibold text-ink uppercase tracking-wider font-mono">Nomor Tiket Baru (Benar)</label>
                 <input 
                   type="text" required placeholder="Contoh: C-615984"
                   value={newTicket} onChange={(e) => setNewTicket(e.target.value)}
-                  className="w-full bg-amber-50 border border-amber-200 rounded-xl py-3 px-4 font-black text-amber-700 focus:ring-2 focus:ring-amber-500/50 outline-none"
+                  className="w-full bg-white border border-ink rounded-md py-3 px-4 font-semibold text-ink focus:ring-2 focus:ring-bdx-blue/20 outline-none"
                 />
               </div>
             </div>
 
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-              <button type="button" onClick={() => setIsReplaceModalOpen(false)} className="px-6 py-3 font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors">Batal</button>
-              <button type="submit" disabled={isReplacing} className="bg-amber-500 hover:bg-amber-600 text-white px-8 py-3 rounded-xl font-black shadow-lg flex items-center gap-2 disabled:opacity-50">
+            <div className="p-6 bg-canvas border-t border-line flex justify-end gap-3">
+              <button type="button" onClick={() => setIsReplaceModalOpen(false)} className="px-6 py-3 font-medium text-text2 hover:bg-grey-1 rounded-md transition-colors">Batal</button>
+              <button type="submit" disabled={isReplacing} className="bg-ink hover:bg-black text-white px-8 py-3 rounded-md font-semibold flex items-center gap-2 disabled:opacity-50">
                 {isReplacing ? <Loader2 className="animate-spin" size={20}/> : <RefreshCw size={20}/>}
                 GANTI SEMUA
               </button>

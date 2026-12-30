@@ -123,26 +123,26 @@ export default function SignaturePadModal({ roleLabel, signerName, onCancel, onS
         role="dialog"
         aria-modal="true"
         aria-labelledby="signature-pad-title"
-        className="bg-white rounded-3xl p-6 md:p-8 w-full max-w-xl shadow-2xl relative text-slate-900"
+        className="bg-white rounded-lg p-6 md:p-8 w-full max-w-xl relative text-ink"
         onClick={e => e.stopPropagation()}
       >
-        <button type="button" onClick={onCancel} aria-label="Tutup" className="absolute top-5 right-5 text-slate-400 hover:text-slate-700"><X size={22} /></button>
-        <h3 id="signature-pad-title" className="text-2xl font-black text-[#00005C]">Tanda Tangan</h3>
-        <p className="text-sm font-bold text-slate-400">{roleLabel}{signerName ? ` · ${signerName}` : ''}</p>
+        <button type="button" onClick={onCancel} aria-label="Tutup" className="absolute top-5 right-5 text-meta hover:text-grey-4"><X size={22} /></button>
+        <h3 id="signature-pad-title" className="text-2xl font-semibold text-ink">Tanda Tangan</h3>
+        <p className="text-sm font-medium text-meta">{roleLabel}{signerName ? ` · ${signerName}` : ''}</p>
 
-        <div className="relative mt-5 rounded-2xl border-2 border-dashed border-slate-200 bg-white">
+        <div className="relative mt-5 rounded-lg border-2 border-dashed border-line bg-white">
           <canvas
             ref={canvasRef}
             aria-label={`Area tanda tangan ${roleLabel}`}
-            className="block h-56 w-full cursor-crosshair touch-none rounded-2xl"
+            className="block h-56 w-full cursor-crosshair touch-none rounded-lg"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           />
-          <div className="pointer-events-none absolute left-8 right-8 bottom-12 border-b border-slate-300" />
+          <div className="pointer-events-none absolute left-8 right-8 bottom-12 border-b border-line-strong" />
           {!hasInk && (
-            <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-300">
+            <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm font-medium text-grey-2">
               Tanda tangan di sini (mouse, jari, atau stylus)
             </p>
           )}
@@ -157,21 +157,21 @@ export default function SignaturePadModal({ roleLabel, signerName, onCancel, onS
                 role="radio"
                 aria-checked={inkColor === color.value}
                 onClick={() => setInkColor(color.value)}
-                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ${inkColor === color.value ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700'}`}
+                className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium ${inkColor === color.value ? 'bg-grey-1 text-ink' : 'text-meta hover:text-grey-4'}`}
               >
                 <span className="h-4 w-4 rounded-full" style={{ backgroundColor: color.value }} />
                 {color.label}
               </button>
             ))}
           </div>
-          <button type="button" onClick={handleClear} disabled={!hasInk} className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 disabled:opacity-40">
+          <button type="button" onClick={handleClear} disabled={!hasInk} className="flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-text2 hover:bg-grey-1 disabled:opacity-40">
             <Eraser size={16} /> Ulangi
           </button>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
-          <button type="button" onClick={onCancel} className="rounded-xl bg-slate-100 p-4 font-bold text-slate-700 hover:bg-slate-200">Batal</button>
-          <button type="button" onClick={handleSave} disabled={!hasInk} className="flex items-center justify-center gap-2 rounded-xl bg-[#00005C] p-4 font-bold text-white disabled:opacity-40">
+          <button type="button" onClick={onCancel} className="rounded-md bg-grey-1 p-4 font-medium text-grey-4 hover:bg-grey-1">Batal</button>
+          <button type="button" onClick={handleSave} disabled={!hasInk} className="flex items-center justify-center gap-2 rounded-md bg-bdx-blue p-4 font-medium text-white disabled:opacity-40">
             <Save size={18} /> Simpan
           </button>
         </div>
