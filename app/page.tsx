@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase, consumeAuthRedirect, clearAuthRedirectFromUrl } from '@/lib/supabase';
-import { Check, X, LayoutDashboard, Loader2, ChevronRight, LogOut, Shield, KeyRound } from 'lucide-react';
+import { Check, X, LayoutDashboard, Loader2, ChevronRight, LogOut, Shield, KeyRound, ClipboardCheck } from 'lucide-react';
 import LoginForm from '@/components/LoginForm';
 import SelectionScreen from '@/components/SelectionScreen';
 import ChecklistForm from '@/components/ChecklistForm';
@@ -143,35 +143,43 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans">
-      <nav className="bg-[#00005C] text-white px-6 py-4 sticky top-0 z-50 shadow-2xl">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView('selection')}>
-            <div className="bg-white p-1.5 rounded-xl"><Shield className="text-[#00005C]" size={24} strokeWidth={3} /></div>
-            <span className="text-xl font-black tracking-tighter">SECURE<span className="text-blue-400">CHECK</span></span>
-          </div>
-          <div className="flex items-center gap-6">
-            <div className="hidden md:flex flex-col text-right"><span className="text-[10px] font-black uppercase text-blue-400 tracking-widest">Logged In</span><span className="text-xs font-bold">{currentUser?.name}</span></div>
-            <div className="h-8 w-[1px] bg-white/10 mx-2"></div>
+      <nav className="bg-[#00005C] text-white px-4 sm:px-6 h-16 sm:h-[68px] flex items-center sticky top-0 z-50 shadow-2xl">
+        <div className="w-full max-w-7xl mx-auto flex justify-between items-center gap-3">
+          <button type="button" className="flex items-center gap-2 sm:gap-3 min-w-0" onClick={() => setView('selection')} aria-label="Ke halaman pilih checklist">
+            <span className="bg-white p-1.5 rounded-xl shrink-0"><Shield className="text-[#00005C]" size={22} strokeWidth={3} /></span>
+            <span className="text-lg sm:text-xl font-black tracking-tighter truncate">SECURE<span className="text-blue-400">CHECK</span></span>
+          </button>
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             {currentUser?.role === 'admin' && (
-              <button onClick={() => setView('admin')} className={`p-2 rounded-xl transition-all ${view === 'admin' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10'}`}><LayoutDashboard size={20} /></button>
+              <div className="flex items-center rounded-xl bg-white/10 p-1" role="group" aria-label="Pindah halaman">
+                <button type="button" onClick={() => setView('selection')} title="Checklist" aria-label="Checklist" aria-pressed={view !== 'admin'} className={`flex items-center gap-2 rounded-lg px-2 sm:px-3 py-1.5 text-sm font-bold transition-all ${view !== 'admin' ? 'bg-white text-[#00005C]' : 'text-white/80 hover:bg-white/10'}`}><ClipboardCheck size={18} /> <span className="hidden sm:inline">Checklist</span></button>
+                <button type="button" onClick={() => setView('admin')} title="Panel Admin" aria-label="Panel Admin" aria-pressed={view === 'admin'} className={`flex items-center gap-2 rounded-lg px-2 sm:px-3 py-1.5 text-sm font-bold transition-all ${view === 'admin' ? 'bg-white text-[#00005C]' : 'text-white/80 hover:bg-white/10'}`}><LayoutDashboard size={18} /> <span className="hidden sm:inline">Admin</span></button>
+              </div>
             )}
+            <div className="hidden md:flex flex-col text-right pl-3 ml-1 border-l border-white/10"><span className="text-[10px] font-black uppercase text-blue-400 tracking-widest">{currentUser?.role === 'admin' ? 'Admin' : 'Petugas'}</span><span className="text-xs font-bold max-w-[12rem] truncate">{currentUser?.name}</span></div>
             <button onClick={() => setPasswordModal('change')} title="Ganti Password" aria-label="Ganti Password" className="p-2 hover:bg-white/10 rounded-xl transition-all"><KeyRound size={20} /></button>
             <button onClick={handleLogout} title="Logout" aria-label="Logout" className="p-2 hover:bg-rose-500/20 text-rose-300 rounded-xl transition-all"><LogOut size={20} /></button>
           </div>
         </div>
       </nav>
 
-      <main className="max-w-7xl mx-auto p-6 md:p-12">
+      <main className="max-w-7xl mx-auto px-4 py-6 sm:p-6 md:p-12">
         <div className="mb-8">
-          {view === 'selection' && <div className="text-center md:text-left"><h1 className="text-4xl md:text-6xl font-black text-[#00005C] mb-4">Pilih Tugasan Hari Ini.</h1><p className="text-slate-500">Pilih jenis senarai semak berdasarkan akses anda.</p></div>}
+          {view === 'selection' && (
+            <div className="text-center md:text-left">
+              <p className="text-sm font-bold text-blue-600 mb-2">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              <h1 className="text-3xl md:text-5xl font-black text-[#00005C] mb-3">Halo, {currentUser?.name?.split(' ')[0] || 'Petugas'}.</h1>
+              <p className="text-slate-500">Pilih jenis checklist yang akan dikerjakan hari ini.</p>
+            </div>
+          )}
           {view === 'form' && activeChecklist && (
             <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-              <div><button onClick={() => setView('selection')} className="text-[#00005C] font-bold flex items-center gap-2 mb-2"><ChevronRight size={16} className="rotate-180" /> Kembali</button><h1 className="text-4xl font-black text-[#00005C] uppercase">{activeChecklist.name}</h1></div>
+              <div><button onClick={() => setView('selection')} className="text-[#00005C] font-bold flex items-center gap-2 mb-2"><ChevronRight size={16} className="rotate-180" /> Kembali</button><h1 className="text-3xl md:text-4xl font-black text-[#00005C] uppercase">{activeChecklist.name}</h1></div>
             </div>
           )}
         </div>
 
-        {msg && <div className={`mb-8 p-5 rounded-3xl flex items-center gap-4 border shadow-xl ${msg.t === 's' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}><div className={`p-2 rounded-full ${msg.t === 's' ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}`}>{msg.t === 's' ? <Check size={20} /> : <X size={20} />}</div><span className="font-bold">{msg.text}</span></div>}
+        {msg && <div role="status" className={`mb-8 p-4 sm:p-5 rounded-2xl sm:rounded-3xl flex items-center gap-3 sm:gap-4 border shadow-xl ${msg.t === 's' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}><div className={`p-2 rounded-full shrink-0 ${msg.t === 's' ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}`}>{msg.t === 's' ? <Check size={20} /> : <X size={20} />}</div><span className="font-bold">{msg.text}</span></div>}
 
         {view === 'selection' && <SelectionScreen currentUser={currentUser} checklistTypes={checklistTypes} startChecklist={startChecklist} />}
         

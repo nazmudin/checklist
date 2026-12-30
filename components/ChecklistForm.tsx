@@ -69,6 +69,7 @@ export default function ChecklistForm({
   const [highlightCode, setHighlightCode] = useState<string | null>(null);
   const [draftNotice, setDraftNotice] = useState<{ building: string; savedAt: number; count: number } | null>(null);
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
+  const cardRefs = useRef(new Map<string, HTMLLIElement>());
 
   const checkpoints = activeChecklist?.checkpoints ?? [];
   const submittedBuildings = todaySubmissions.map(sub => sub.building);
@@ -228,7 +229,11 @@ export default function ChecklistForm({
     if (hiddenBySearch) setSearch('');
     setHighlightCode(code);
     window.setTimeout(() => {
-      rowRefs.current.get(code)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Tabel (desktop) dan kartu (HP) dirender bersamaan; gulir ke yang sedang tampil.
+      const row = rowRefs.current.get(code);
+      const card = cardRefs.current.get(code);
+      if (row && row.offsetParent !== null) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, hiddenBySearch ? 60 : 0);
     window.setTimeout(() => setHighlightCode(current => (current === code ? null : current)), 2200);
   };
@@ -316,6 +321,84 @@ export default function ChecklistForm({
 
   const formatDraftTime = (timestamp: number) =>
     new Date(timestamp).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  // --- Potongan UI yang dipakai tabel (desktop) dan kartu (HP) ---
+  const renderStatusToggle = (item: ChecklistItem, cp: string, stretch = false) => (
+    <div className="flex gap-2 bg-slate-50 p-1 rounded-2xl border border-slate-200">
+      <button type="button" onClick={() => handleStatusChange(item.assetCode, cp, 'OK')} aria-label={`${item.assetCode} ${cp}: OK`} aria-pressed={item.status[cp] === 'OK'} className={`${stretch ? 'flex-1' : 'w-10'} h-10 rounded-xl flex items-center justify-center transition-all ${item.status[cp] === 'OK' ? 'bg-emerald-500 text-white shadow-md scale-105' : 'bg-white text-slate-300 hover:bg-slate-100'}`}><Check size={18} strokeWidth={3} /></button>
+      <button type="button" onClick={() => handleStatusChange(item.assetCode, cp, 'Issue')} aria-label={`${item.assetCode} ${cp}: Issue`} aria-pressed={item.status[cp] === 'Issue'} className={`${stretch ? 'flex-1' : 'w-10'} h-10 rounded-xl flex items-center justify-center transition-all ${item.status[cp] === 'Issue' ? 'bg-rose-500 text-white shadow-md scale-105' : 'bg-white text-slate-300 hover:bg-slate-100'}`}><X size={18} strokeWidth={3} /></button>
+    </div>
+  );
+
+  const renderIssueInputs = (item: ChecklistItem, cp: string, variant: 'table' | 'card' = 'table') => (
+    <div className={`w-full ${variant === 'table' ? 'min-w-[150px]' : 'min-w-0'} space-y-2 animate-in zoom-in-95`}>
+      <input
+        type="text"
+        placeholder="Ticket..."
+        className="w-full text-[10px] bg-rose-50 border border-rose-200 rounded-lg p-2 focus:ring-0 font-bold text-rose-700"
+        value={item.tickets?.[cp] || ''}
+        onChange={e => {
+          const val = e.target.value;
+          updateItem(item.assetCode, it => ({ ...it, tickets: { ...it.tickets, [cp]: val } }));
+        }}
+      />
+      <textarea
+        placeholder="Note..."
+        className="w-full text-[10px] bg-rose-50 border border-rose-200 rounded-lg p-2 focus:ring-0 font-bold h-12 text-rose-700"
+        value={item.notes?.[cp] || ''}
+        onChange={e => {
+          const val = e.target.value;
+          updateItem(item.assetCode, it => ({ ...it, notes: { ...it.notes, [cp]: val } }));
+        }}
+      />
+    </div>
+  );
+
+  const renderTotalFailureInputs = (item: ChecklistItem) => (
+    <div className="flex flex-col lg:flex-row items-center gap-6 animate-in fade-in zoom-in-95 duration-300">
+      <div className="bg-rose-600 text-white px-5 py-3.5 rounded-xl font-black flex items-center gap-2 shadow-lg shrink-0">
+        <Info size={20} /> CAMERA OFF
+      </div>
+      <div className="flex-1 w-full grid grid-cols-1 md:grid-cols-2 gap-4">
+        <input
+          type="text"
+          placeholder="Input 1 Incident Ticket untuk semua checkpoint..."
+          className="w-full text-xs bg-white border border-rose-200 rounded-xl p-3.5 focus:ring-2 focus:ring-rose-500/30 font-bold text-rose-700 placeholder-rose-300 shadow-sm outline-none"
+          value={item.masterTicket || ''}
+          onChange={e => {
+            const val = e.target.value;
+            // Otomatis sebar teks ke seluruh checkpoint
+            updateItem(item.assetCode, it => ({
+              ...it,
+              masterTicket: val,
+              tickets: { ...it.tickets, ...Object.fromEntries(checkpoints.map(c => [c, val])) },
+            }));
+          }}
+        />
+        <textarea
+          placeholder="Input 1 Notes/Catatan untuk semua checkpoint..."
+          className="w-full text-xs bg-white border border-rose-200 rounded-xl p-3.5 focus:ring-2 focus:ring-rose-500/30 font-bold h-12 text-rose-700 placeholder-rose-300 shadow-sm outline-none"
+          value={item.masterNote || ''}
+          onChange={e => {
+            const val = e.target.value;
+            // Otomatis sebar teks ke seluruh checkpoint
+            updateItem(item.assetCode, it => ({
+              ...it,
+              masterNote: val,
+              notes: { ...it.notes, ...Object.fromEntries(checkpoints.map(c => [c, val])) },
+            }));
+          }}
+        />
+      </div>
+    </div>
+  );
+
+  const renderRowStatusButtons = (item: ChecklistItem, size: 'table' | 'card') => (
+    <div className={size === 'table' ? 'flex gap-1 mt-2' : 'flex gap-1.5'}>
+      <button type="button" onClick={() => setRowStatus(item.assetCode, 'OK')} title="Tandai semua checkpoint aset ini OK" className={`whitespace-nowrap font-black rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-500 hover:text-white transition-colors ${size === 'table' ? 'text-[9px] px-2 py-1' : 'text-[11px] px-2.5 py-1.5'}`}>✓ Semua</button>
+      <button type="button" onClick={() => setRowStatus(item.assetCode, 'Issue')} title={activeChecklist.id === 'cctv' ? 'Kamera mati: tandai semua checkpoint Issue' : 'Tandai semua checkpoint aset ini Issue'} className={`whitespace-nowrap font-black rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-500 hover:text-white transition-colors ${size === 'table' ? 'text-[9px] px-2 py-1' : 'text-[11px] px-2.5 py-1.5'}`}>✗ Semua</button>
+    </div>
+  );
 
   const showWorkArea = Boolean(building) && !isSelectedBuildingSubmitted && !isAllBuildingsSubmitted;
 
@@ -496,7 +579,7 @@ export default function ChecklistForm({
 
       {/* TOOLBAR CEPAT (STICKY): progress, cari aset, isi sisa OK, lompat ke item kosong */}
       {showWorkArea && filteredItems.length > 0 && (
-        <div className="sticky top-[72px] z-40 bg-white/95 backdrop-blur border border-slate-200 rounded-3xl shadow-lg p-3 md:p-4 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4">
+        <div className="sticky top-[68px] sm:top-[72px] z-40 bg-white/95 backdrop-blur border border-slate-200 rounded-3xl shadow-lg p-3 md:p-4 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-1.5 md:mb-2">
               <p className="text-sm font-black text-[#00005C]">
@@ -581,7 +664,7 @@ export default function ChecklistForm({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="bg-white rounded-[2rem] border border-slate-200 shadow-xl overflow-hidden">
-          <div className="overflow-x-auto min-h-[300px]">
+          <div className="hidden md:block overflow-x-auto min-h-[300px]">
             <table className="w-full text-left">
               <thead className="bg-[#00005C] text-white">
                 <tr>
@@ -632,46 +715,16 @@ export default function ChecklistForm({
                         >
                           <td className="px-6 py-6 border-r border-slate-100">
                             <p className="font-black text-[#00005C] text-sm">{item.assetCode}</p>
-                            {totalCheckpoints > 1 && (
-                              <div className="flex gap-1 mt-2">
-                                <button type="button" onClick={() => setRowStatus(item.assetCode, 'OK')} title="Tandai semua checkpoint aset ini OK" className="whitespace-nowrap text-[9px] font-black px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-500 hover:text-white transition-colors">✓ Semua</button>
-                                <button type="button" onClick={() => setRowStatus(item.assetCode, 'Issue')} title={activeChecklist.id === 'cctv' ? 'Kamera mati: tandai semua checkpoint Issue' : 'Tandai semua checkpoint aset ini Issue'} className="whitespace-nowrap text-[9px] font-black px-2 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-500 hover:text-white transition-colors">✗ Semua</button>
-                              </div>
-                            )}
+                            {totalCheckpoints > 1 && renderRowStatusButtons(item, 'table')}
                           </td>
                           <td className="px-6 py-6 border-r border-slate-100"><p className="text-xs text-slate-500 font-bold">{item.assetName}</p></td>
                           {checkpoints.map(cp => (
                             <td key={cp} className="px-4 py-6 text-center border-r border-slate-100 align-top">
                               <div className="flex flex-col items-center gap-3">
-                                <div className="flex gap-2 bg-slate-50 p-1 rounded-2xl border border-slate-200">
-                                  <button type="button" onClick={() => handleStatusChange(item.assetCode, cp, 'OK')} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${item.status[cp] === 'OK' ? 'bg-emerald-500 text-white shadow-md scale-105' : 'bg-white text-slate-300 hover:bg-slate-100'}`}><Check size={18} strokeWidth={3} /></button>
-                                  <button type="button" onClick={() => handleStatusChange(item.assetCode, cp, 'Issue')} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${item.status[cp] === 'Issue' ? 'bg-rose-500 text-white shadow-md scale-105' : 'bg-white text-slate-300 hover:bg-slate-100'}`}><X size={18} strokeWidth={3} /></button>
-                                </div>
+                                {renderStatusToggle(item, cp)}
 
                                 {/* INPUT INDIVIDUAL: muncul kalau disilang TAPI belum Total Failure (dipakai juga oleh Access Control) */}
-                                {item.status[cp] === 'Issue' && !isTotalFailure && (
-                                  <div className="w-full min-w-[150px] space-y-2 animate-in zoom-in-95">
-                                    <input
-                                      type="text"
-                                      placeholder="Ticket..."
-                                      className="w-full text-[10px] bg-rose-50 border border-rose-200 rounded-lg p-2 focus:ring-0 font-bold text-rose-700"
-                                      value={item.tickets?.[cp] || ''}
-                                      onChange={e => {
-                                        const val = e.target.value;
-                                        updateItem(item.assetCode, it => ({ ...it, tickets: { ...it.tickets, [cp]: val } }));
-                                      }}
-                                    />
-                                    <textarea
-                                      placeholder="Note..."
-                                      className="w-full text-[10px] bg-rose-50 border border-rose-200 rounded-lg p-2 focus:ring-0 font-bold h-12 text-rose-700"
-                                      value={item.notes?.[cp] || ''}
-                                      onChange={e => {
-                                        const val = e.target.value;
-                                        updateItem(item.assetCode, it => ({ ...it, notes: { ...it.notes, [cp]: val } }));
-                                      }}
-                                    />
-                                  </div>
-                                )}
+                                {item.status[cp] === 'Issue' && !isTotalFailure && renderIssueInputs(item, cp)}
                               </div>
                             </td>
                           ))}
@@ -681,42 +734,7 @@ export default function ChecklistForm({
                         {isTotalFailure && (
                           <tr className="bg-rose-50/40">
                             <td colSpan={2 + totalCheckpoints} className="px-6 py-5 border-b border-rose-100">
-                              <div className="flex flex-col lg:flex-row items-center gap-6 animate-in fade-in zoom-in-95 duration-300">
-                                <div className="bg-rose-600 text-white px-5 py-3.5 rounded-xl font-black flex items-center gap-2 shadow-lg shrink-0">
-                                  <Info size={20} /> CAMERA OFF
-                                </div>
-                                <div className="flex-1 w-full grid grid-cols-1 md:grid-cols-2 gap-4">
-                                  <input
-                                    type="text"
-                                    placeholder="Input 1 Incident Ticket untuk semua checkpoint..."
-                                    className="w-full text-xs bg-white border border-rose-200 rounded-xl p-3.5 focus:ring-2 focus:ring-rose-500/30 font-bold text-rose-700 placeholder-rose-300 shadow-sm outline-none"
-                                    value={item.masterTicket || ''}
-                                    onChange={e => {
-                                      const val = e.target.value;
-                                      // Otomatis sebar teks ke seluruh checkpoint
-                                      updateItem(item.assetCode, it => ({
-                                        ...it,
-                                        masterTicket: val,
-                                        tickets: { ...it.tickets, ...Object.fromEntries(checkpoints.map(c => [c, val])) },
-                                      }));
-                                    }}
-                                  />
-                                  <textarea
-                                    placeholder="Input 1 Notes/Catatan untuk semua checkpoint..."
-                                    className="w-full text-xs bg-white border border-rose-200 rounded-xl p-3.5 focus:ring-2 focus:ring-rose-500/30 font-bold h-12 text-rose-700 placeholder-rose-300 shadow-sm outline-none"
-                                    value={item.masterNote || ''}
-                                    onChange={e => {
-                                      const val = e.target.value;
-                                      // Otomatis sebar teks ke seluruh checkpoint
-                                      updateItem(item.assetCode, it => ({
-                                        ...it,
-                                        masterNote: val,
-                                        notes: { ...it.notes, ...Object.fromEntries(checkpoints.map(c => [c, val])) },
-                                      }));
-                                    }}
-                                  />
-                                </div>
-                              </div>
+                              {renderTotalFailureInputs(item)}
                             </td>
                           </tr>
                         )}
@@ -726,6 +744,65 @@ export default function ChecklistForm({
                 </tbody>
               )}
             </table>
+          </div>
+
+          {/* HP: satu kartu per aset, tanpa geser ke samping. */}
+          <div className="md:hidden min-h-[200px]">
+            {!building ? (
+              <p className="text-center py-16 px-6 text-slate-400 font-bold italic">Pilih gedung dulu untuk menampilkan aset.</p>
+            ) : isSelectedBuildingSubmitted ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-16 px-6 text-center animate-in zoom-in-95 duration-500">
+                <div className="w-16 h-16 bg-emerald-100 text-emerald-500 rounded-full flex items-center justify-center mb-1">
+                  <Check size={32} strokeWidth={4} />
+                </div>
+                <h3 className="text-lg font-black text-emerald-600 uppercase tracking-widest">INSPEKSI SELESAI</h3>
+                <p className="text-sm text-slate-500 font-bold">Gedung <span className="text-[#00005C]">{building}</span> sudah disubmit untuk hari ini. Silakan pilih gedung lain.</p>
+              </div>
+            ) : visibleItems.length === 0 ? (
+              <p className="text-center py-16 px-6 text-slate-400 font-bold italic">Tidak ada aset yang cocok dengan &ldquo;{search}&rdquo;.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {visibleItems.map((item, idx) => {
+                  const totalCheckpoints = checkpoints.length;
+                  const isTotalFailure =
+                    activeChecklist.id === 'cctv' &&
+                    totalCheckpoints > 0 &&
+                    checkpoints.every(cp => item.status[cp] === 'Issue');
+                  const isHighlighted = highlightCode === item.assetCode;
+                  const isComplete = isItemComplete(item);
+                  return (
+                    <li
+                      key={`${item.assetCode}-${idx}`}
+                      ref={el => { if (el) cardRefs.current.set(item.assetCode, el); else cardRefs.current.delete(item.assetCode); }}
+                      className={`scroll-mt-[216px] px-4 py-4 transition-colors duration-500 ${isHighlighted ? 'bg-amber-100' : isTotalFailure ? 'bg-rose-50/40' : ''}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-black text-[#00005C] text-sm">{item.assetCode}</p>
+                          <p className="text-xs text-slate-500 font-bold break-words">{item.assetName}</p>
+                        </div>
+                        {isComplete && (
+                          <span className="shrink-0 flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-black text-emerald-600"><Check size={12} strokeWidth={3} /> Lengkap</span>
+                        )}
+                      </div>
+                      {totalCheckpoints > 1 && <div className="mt-2">{renderRowStatusButtons(item, 'card')}</div>}
+                      <div className={`mt-3 grid items-start gap-2 ${totalCheckpoints > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        {checkpoints.map(cp => (
+                          <div key={cp} className={`min-w-0 rounded-xl border p-2 ${item.status[cp] === 'Issue' ? 'border-rose-200 bg-rose-50/50' : item.status[cp] === 'OK' ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-100'}`}>
+                            <div className={totalCheckpoints > 1 ? 'space-y-1.5' : 'flex items-center justify-between gap-3'}>
+                              <span className="block text-[11px] font-bold leading-tight text-slate-600">{cp}</span>
+                              {renderStatusToggle(item, cp, totalCheckpoints > 1)}
+                            </div>
+                            {item.status[cp] === 'Issue' && !isTotalFailure && <div className="mt-2">{renderIssueInputs(item, cp, 'card')}</div>}
+                          </div>
+                        ))}
+                      </div>
+                      {isTotalFailure && <div className="mt-3">{renderTotalFailureInputs(item)}</div>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           {/* 4. FOOTER */}

@@ -270,7 +270,7 @@ export default function DataManager() {
     <div className="bg-white rounded-[2rem] border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-500">
       
       {/* HEADER TABS */}
-      <div className="bg-[#00005C] p-6 text-white flex justify-between items-center relative z-30">
+      <div className="bg-[#00005C] p-4 sm:p-6 text-white flex justify-between items-center relative z-30">
         <div className="flex gap-2 bg-white/10 p-1 rounded-2xl w-full max-w-fit">
           <button onClick={() => setActiveTab('assets')} className={`px-6 py-2 rounded-xl font-bold transition-all flex items-center gap-2 ${activeTab === 'assets' ? 'bg-white text-[#00005C] shadow-lg' : 'hover:bg-white/20'}`}><HardDrive size={18}/> Master Assets</button>
           <button onClick={() => setActiveTab('logs')} className={`px-6 py-2 rounded-xl font-bold transition-all flex items-center gap-2 ${activeTab === 'logs' ? 'bg-white text-[#00005C] shadow-lg' : 'hover:bg-white/20'}`}><Database size={18}/> Data Logs</button>
@@ -278,7 +278,7 @@ export default function DataManager() {
       </div>
 
       {/* FILTER PANEL */}
-      <div className="p-6 border-b border-slate-100 bg-slate-50 flex flex-col gap-5 relative z-20">
+      <div className="p-4 sm:p-6 border-b border-slate-100 bg-slate-50 flex flex-col gap-5 relative z-20">
         
         {/* BARIS ATAS: Kumpulan Filter Dinamis */}
         <div className="flex flex-wrap items-center gap-3">
@@ -421,7 +421,7 @@ export default function DataManager() {
       </div>
 
            {/* TABEL DATA - VERSI RAPIH & ENTERPRISE */}
-      <div className="overflow-x-auto min-h-[400px] relative z-10 border border-slate-200 rounded-2xl shadow-sm bg-white mx-6 mb-6">
+      <div className="overflow-x-auto min-h-[400px] relative z-10 border border-slate-200 rounded-2xl shadow-sm bg-white mx-3 mb-3 sm:mx-6 sm:mb-6">
         {isLoading ? (
           <div className="flex justify-center items-center h-64 text-[#00005C]"><Loader2 className="animate-spin" size={40} /></div>
         ) : data.length === 0 ? (
@@ -473,8 +473,8 @@ export default function DataManager() {
                   {/* Sel Kolom Aksi (Sticky Right) */}
                   <td className="px-6 py-4 text-center sticky right-0 bg-white group-hover:bg-blue-50/50 transition-colors z-10 shadow-[-10px_0_15px_-3px_rgba(0,0,0,0.05)] border-l border-slate-100">
                     <div className="flex justify-center gap-2">
-                      <button onClick={() => openModal(item)} className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-colors shadow-sm"><Edit size={16} /></button>
-                      <button onClick={() => handleDelete(item.id)} className="p-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-colors shadow-sm"><Trash2 size={16} /></button>
+                      <button onClick={() => openModal(item)} aria-label={`Edit ${item.asset_code || 'data'}`} title="Edit" className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-colors shadow-sm"><Edit size={16} /></button>
+                      <button onClick={() => handleDelete(item.id)} aria-label={`Hapus ${item.asset_code || 'data'}`} title="Hapus" className="p-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-colors shadow-sm"><Trash2 size={16} /></button>
                     </div>
                   </td>
                 </tr>

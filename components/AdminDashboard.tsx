@@ -28,6 +28,15 @@ const SIGNATURE_STORAGE_KEYS = {
 type SignatureRole = keyof typeof SIGNATURE_STORAGE_KEYS;
 const MAX_REPORT_LOGO_SIZE = 2 * 1024 * 1024;
 
+type AdminView = 'users' | 'items' | 'data' | 'reports' | 'stats';
+const ADMIN_NAV: { id: AdminView; label: string; icon: typeof Users }[] = [
+  { id: 'users', label: 'Pengguna', icon: Users },
+  { id: 'items', label: 'Item', icon: Settings },
+  { id: 'data', label: 'Data Purging', icon: Database },
+  { id: 'reports', label: 'Cetak Laporan', icon: Printer },
+  { id: 'stats', label: 'Statistik Petugas', icon: Trophy },
+];
+
 const escapeHtmlAttribute = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -748,7 +757,8 @@ const buildReportBundleDocument = ({ documentTitle, heading, bundles, notes, inc
 };
 
 export default function AdminDashboard({ currentUser, checklistTypes }: AdminDashboardProps) {
-  const [adminView, setAdminView] = useState<'users' | 'items' | 'data' | 'reports' | 'stats'>('users');
+  const [adminView, setAdminView] = useState<AdminView>('users');
+  const activeNavLabel = ADMIN_NAV.find((item) => item.id === adminView)?.label || '';
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [cctvBuildings, setCctvBuildings] = useState<string[]>([]);
@@ -1304,29 +1314,57 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
   };
   return (
     <div className="relative min-h-[80vh] flex flex-col md:flex-row bg-slate-50 rounded-3xl overflow-hidden shadow-xl border border-slate-100">
-      <div className="md:hidden bg-[#00005C] text-white p-4 flex items-center justify-between z-20"><span className="font-bold">Panel Administrator</span><button onClick={() => setIsSidebarOpen(true)} className="p-2 bg-white/10 rounded-lg"><Menu size={24} /></button></div>
-      <div className={`absolute md:relative z-30 inset-y-0 left-0 w-64 bg-[#00005C] text-white transform transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-6">
-          <div className="flex justify-between items-center mb-10"><h2 className="text-xl font-black tracking-widest uppercase">Admin Menu</h2><button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-white/50 hover:text-white"><X size={24} /></button></div>
-          <ul className="space-y-2">
-            <li><button onClick={() => { setAdminView('users'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'users' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Users size={20} /> Pengguna</button></li>
-            <li><button onClick={() => { setAdminView('items'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'items' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Settings size={20} /> Item</button></li>
-            <li><button onClick={() => { setAdminView('data'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'data' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Database size={20} /> Data Purging</button></li>
-            <li><button onClick={() => { setAdminView('reports'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'reports' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Printer size={20} /> Cetak Laporan</button></li>
-            <li><button onClick={() => { setAdminView('stats'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-4 rounded-xl font-bold transition-all ${adminView === 'stats' ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Trophy size={20} /> Statistik Petugas</button></li>
+      <div className="md:hidden bg-[#00005C] text-white px-4 py-3 flex items-center justify-between gap-3 z-20">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-widest text-blue-300">Panel Admin</p>
+          <p className="font-bold truncate">{activeNavLabel}</p>
+        </div>
+        <button onClick={() => setIsSidebarOpen(true)} aria-label="Buka menu admin" aria-expanded={isSidebarOpen} className="p-2 bg-white/10 rounded-lg"><Menu size={24} /></button>
+      </div>
+      <div className={`absolute md:relative z-30 inset-y-0 left-0 w-64 md:w-60 lg:w-64 shrink-0 bg-[#00005C] text-white transform transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+        <div className="p-5 lg:p-6">
+          <div className="flex justify-between items-center mb-8"><h2 className="text-lg font-black tracking-widest uppercase">Admin Menu</h2><button onClick={() => setIsSidebarOpen(false)} aria-label="Tutup menu admin" className="md:hidden text-white/50 hover:text-white"><X size={24} /></button></div>
+          <ul className="space-y-1.5">
+            {ADMIN_NAV.map(({ id, label, icon: Icon }) => (
+              <li key={id}><button onClick={() => { setAdminView(id); setIsSidebarOpen(false); }} aria-current={adminView === id ? 'page' : undefined} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all ${adminView === id ? 'bg-white text-[#00005C]' : 'hover:bg-white/10 text-slate-300'}`}><Icon size={20} /> {label}</button></li>
+            ))}
           </ul>
         </div>
       </div>
       {isSidebarOpen && <div className="absolute inset-0 bg-black/60 z-20 md:hidden" onClick={() => setIsSidebarOpen(false)} />}
       
-      <div className="flex-1 p-6 lg:p-10 overflow-y-auto">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-10 overflow-y-auto">
         {/* USERS */}
         {adminView === 'users' && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="flex justify-between items-center"><h3 className="text-2xl font-black text-[#00005C]">Pengurusan Pengguna</h3><button onClick={() => setShowAddUserModal(true)} className="bg-[#00005C] text-white px-5 py-3 rounded-xl font-bold flex gap-2 hover:bg-blue-900"><Plus size={18} /> Tambah User</button></div>
-            <div className="bg-white rounded-2xl p-6 shadow-sm overflow-x-auto">
-              <table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-400 text-[10px] uppercase font-bold tracking-widest"><tr><th className="px-6 py-4">Nama</th><th className="px-6 py-4">Role</th><th className="px-6 py-4">Akses</th><th className="px-6 py-4 text-right">Aksi</th></tr></thead><tbody className="divide-y divide-slate-50">{allUsers.map((user) => (<tr key={user.id} className="hover:bg-slate-50/50"><td className="px-6 py-4 font-bold text-slate-800">{user.full_name}</td><td className="px-6 py-4"><span className={`px-2 py-1 rounded-lg text-xs font-bold uppercase ${user.role === 'admin' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>{user.role}</span></td><td className="px-6 py-4 flex gap-2">{user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-1 bg-slate-100 rounded text-[10px] font-bold uppercase">{cl}</span>)}</td><td className="px-6 py-4 text-right"><div className="flex justify-end items-center gap-3"><button onClick={() => openResetPassword(user)} title="Reset password user ini" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold hover:bg-amber-500 hover:text-white transition-colors"><KeyRound size={14} /> Reset Password</button><button className="text-rose-500"><Trash2 size={16} /></button></div></td></tr>))}</tbody></table>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h3 className="text-2xl font-black text-[#00005C]">Kelola Pengguna</h3>
+                <p className="text-sm text-slate-500">{allUsers.length} akun terdaftar. Tambah user baru atau reset password yang lupa.</p>
+              </div>
+              <button onClick={() => setShowAddUserModal(true)} className="self-start sm:self-auto bg-[#00005C] text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 whitespace-nowrap"><Plus size={18} /> Tambah User</button>
             </div>
+            {/* Layar lebar: tabel */}
+            <div className="hidden lg:block bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+              <table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-400 text-[10px] uppercase font-bold tracking-widest"><tr><th className="px-5 py-3 rounded-l-xl">Nama</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Akses</th><th className="px-5 py-3 text-right rounded-r-xl">Aksi</th></tr></thead><tbody className="divide-y divide-slate-50">{allUsers.map((user) => (<tr key={user.id} className="hover:bg-slate-50/50"><td className="px-5 py-3.5 font-bold text-slate-800">{user.full_name}</td><td className="px-5 py-3.5"><span className={`px-2 py-1 rounded-lg text-xs font-bold uppercase ${user.role === 'admin' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>{user.role}</span></td><td className="px-5 py-3.5"><div className="flex flex-wrap gap-1.5">{user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-1 bg-slate-100 rounded text-[10px] font-bold uppercase">{cl}</span>)}</div></td><td className="px-5 py-3.5 text-right"><button onClick={() => openResetPassword(user)} title="Reset password user ini" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold hover:bg-amber-500 hover:text-white transition-colors"><KeyRound size={14} /> Reset Password</button></td></tr>))}</tbody></table>
+            </div>
+            {/* HP & tablet: kartu */}
+            <ul className="lg:hidden space-y-2">
+              {allUsers.map((user) => (
+                <li key={user.id} className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-800 break-words">{user.full_name}</p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${user.role === 'admin' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>{user.role}</span>
+                        {user.allowed_checklists?.map((cl: string) => <span key={cl} className="px-2 py-0.5 bg-slate-100 rounded-md text-[10px] font-bold uppercase text-slate-600">{cl}</span>)}
+                      </div>
+                    </div>
+                    <button onClick={() => openResetPassword(user)} title="Reset password user ini" aria-label={`Reset password ${user.full_name || 'user'}`} className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold hover:bg-amber-500 hover:text-white transition-colors"><KeyRound size={14} /> Reset</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 {adminView === 'items' && (
@@ -1336,20 +1374,24 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
         {/* DATA PURGING */}
         {adminView === 'data' && (
           <div className="space-y-6 animate-in fade-in duration-500">
-            <h3 className="text-2xl font-black text-[#00005C]">Pengurusan Data</h3>
-            <div className="bg-white rounded-3xl p-8 max-w-3xl shadow-sm border border-rose-100">
-              <div className="grid grid-cols-2 gap-6 mb-6">
+            <div>
+              <h3 className="text-2xl font-black text-[#00005C]">Hapus Data Log</h3>
+              <p className="text-sm text-slate-500">Bersihkan log checklist lama berdasarkan rentang tanggal. Klik Scan Data dulu untuk melihat jumlahnya sebelum dihapus permanen.</p>
+            </div>
+            <div className="bg-white rounded-3xl p-5 sm:p-8 max-w-3xl shadow-sm border border-rose-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                 <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Dari</label><input type="date" value={delStartDate} onChange={(e) => { setDelStartDate(e.target.value); setPreviewResult(null); }} className="w-full bg-slate-50 rounded-xl p-4 font-bold border-none" /></div>
                 <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Sampai</label><input type="date" value={delEndDate} onChange={(e) => { setDelEndDate(e.target.value); setPreviewResult(null); }} className="w-full bg-slate-50 rounded-xl p-4 font-bold border-none" /></div>
               </div>
-              <select value={delType} onChange={(e) => { setDelType(e.target.value); setPreviewResult(null); }} className="w-full bg-slate-50 rounded-xl p-4 font-bold border-none mb-4">
+              <label htmlFor="purge-category" className="text-xs font-bold text-slate-500 uppercase block mb-2">Kategori</label>
+              <select id="purge-category" value={delType} onChange={(e) => { setDelType(e.target.value); setPreviewResult(null); }} className="w-full bg-slate-50 rounded-xl p-4 font-bold border-none mb-4">
                 <option value="all">Semua Kategori</option><option value="access">Access Control</option><option value="cctv">CCTV</option>
               </select>
               {!previewResult ? (
                 <button onClick={handlePreviewLogs} disabled={isPreviewing} className="w-full bg-[#00005C] text-white p-5 rounded-2xl font-black flex justify-center gap-2">{isPreviewing ? <Loader2 className="animate-spin" /> : <Search size={24} />} SCAN DATA</button>
               ) : (
                 <div className="mt-4 bg-slate-900 text-white rounded-3xl p-6 border-4 border-rose-500/30">
-                  <p className="text-5xl font-black mb-6">{previewResult.count} Data Ditemukan</p>
+                  <p className="text-3xl sm:text-5xl font-black mb-6">{previewResult.count} Data Ditemukan</p>
                   <div className="flex gap-4"><button onClick={() => setPreviewResult(null)} className="flex-1 bg-slate-800 p-4 rounded-xl font-bold">BATAL</button><button onClick={handleDeleteLogs} disabled={isDeletingLogs || previewResult.count === 0} className="flex-[2] bg-rose-600 p-4 rounded-xl font-black">{isDeletingLogs ? <Loader2 className="animate-spin" /> : 'HAPUS PERMANEN'}</button></div>
                 </div>
               )}
@@ -1365,7 +1407,10 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
         {/* REPORTS */}
         {adminView === 'reports' && (
           <div className="space-y-6 animate-in fade-in duration-500">
-            <h3 className="text-2xl font-black text-[#00005C]">Eksport Laporan Bulanan</h3>
+            <div>
+              <h3 className="text-2xl font-black text-[#00005C]">Ekspor Laporan Bulanan</h3>
+              <p className="text-sm text-slate-500">Atur logo &amp; tanda tangan, lalu cetak laporan CCTV / Access Control dan Finding Form ke PDF.</p>
+            </div>
             <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm max-w-4xl">
               <div className="flex flex-col md:flex-row md:items-center gap-5">
                 <div className="h-20 w-36 shrink-0 rounded-2xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-center overflow-hidden">
