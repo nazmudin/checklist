@@ -6,6 +6,7 @@ import { Check, X, Loader2, ClipboardCheck, Info, Search, CheckCheck, ArrowDownT
 import type { ChecklistType, AppUser, ChecklistItem } from '@/app/page';
 import { getDraftKey, itemHasContent, pruneOldDrafts, readDraft, removeDraft, writeDraft, type DraftItemState } from '@/lib/checklistDraft';
 import MonthlyCoverage from '@/components/MonthlyCoverage';
+import { fetchSubmissionSummary } from '@/lib/submissionSummary';
 
 type CheckStatus = 'OK' | 'Issue';
 
@@ -84,18 +85,17 @@ export default function ChecklistForm({
     let ignore = false;
     const targetTable = activeChecklist.id === 'cctv' ? 'logs' : 'logs_ac';
 
-    supabase
-      .from(targetTable)
-      .select('building, inspector_name, daily_ticket, submission_date')
-      .eq('submission_date', date)
-      .then(({ data }) => {
-        if (ignore || !data) return;
-        const rows = data as Submission[];
+    // Ringkasan per gedung (bukan semua baris aset x checkpoint) supaya cepat dan tidak terpotong di 1000 baris.
+    fetchSubmissionSummary(targetTable, date, date)
+      .then(summary => {
+        if (ignore) return;
+        const rows = summary as Submission[];
         const uniqueSubs = Array.from(new Set(rows.map(d => d.building)))
           .map(b => rows.find(d => d.building === b))
           .filter((row): row is Submission => Boolean(row));
         setTodaySubmissions(uniqueSubs);
-      });
+      })
+      .catch(() => { /* biarkan daftar sebelumnya */ });
 
     return () => { ignore = true; };
   }, [date, activeChecklist, isSubmitting]);

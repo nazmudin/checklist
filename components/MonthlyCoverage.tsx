@@ -1,13 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { fetchSubmissionSummary, peekSubmissionSummary, type SubmissionSummary } from '@/lib/submissionSummary';
 import { CalendarDays, Loader2 } from 'lucide-react';
 
 // Rekap satu bulan per gedung untuk sistem halaman ini (seperti Today's Submissions, tapi sebulan): tanggal mana yang sudah ada checklist (✓ + inisial petugas)
 // dan mana yang masih kosong. Strukturnya mengikuti blok "Date & Initial" di laporan cetak.
-
-interface CoverageRow { building: string; submission_date: string; inspector_name: string | null; }
 
 interface MonthlyCoverageProps {
   table: 'logs' | 'logs_ac';
@@ -17,7 +15,6 @@ interface MonthlyCoverageProps {
   refreshToken?: unknown; // berubah setelah submit supaya rekap dimuat ulang
 }
 
-const PAGE_SIZE = 1000;
 const MONTH_LABELS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -29,45 +26,36 @@ const localToday = () => {
 // "Irwan Herdiansyah" -> "IRW" (seperti kolom Initial di laporan).
 const toInitial = (name: string) => (name.trim().split(/\s+/)[0] || '').slice(0, 3).toUpperCase();
 
-const fetchMonthRows = async (table: 'logs' | 'logs_ac', startDate: string, endDate: string) => {
-  const rows: CoverageRow[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from(table)
-      .select('building, submission_date, inspector_name')
-      .gte('submission_date', startDate)
-      .lte('submission_date', endDate)
-      .order('id', { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
-    if (error) throw new Error(error.message);
-    rows.push(...((data || []) as CoverageRow[]));
-    if (!data || data.length < PAGE_SIZE) return rows;
-  }
-};
-
 export default function MonthlyCoverage({ table, systemName, buildings, date, refreshToken }: MonthlyCoverageProps) {
   const [year, month] = (date || localToday()).split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const monthKey = `${year}-${pad(month)}`;
+  const startDate = `${monthKey}-01`;
+  const endDate = `${monthKey}-${pad(daysInMonth)}`;
   const queryKey = `${table}|${monthKey}`;
 
-  const [loaded, setLoaded] = useState<{ key: string; token: unknown; rows: CoverageRow[]; error: string } | null>(null);
-  const isLoading = !loaded || loaded.key !== queryKey || loaded.token !== refreshToken;
+  const [loaded, setLoaded] = useState<{ key: string; token: unknown; rows: SubmissionSummary[]; error: string } | null>(null);
+  // Data yang ditampilkan: hasil terbaru untuk bulan ini, atau cache dari kunjungan sebelumnya (langsung tampil).
+  const freshRows = loaded && loaded.key === queryKey && !loaded.error ? loaded.rows : null;
+  const rows = freshRows ?? peekSubmissionSummary(table, startDate, endDate) ?? null;
+  const isFetching = !loaded || loaded.key !== queryKey || loaded.token !== refreshToken;
+  const isLoading = isFetching && !rows; // belum ada data sama sekali
+  const isRefreshing = isFetching && !!rows; // data lama tampil, sedang diperbarui
+  const loadError = !isFetching && loaded?.error ? loaded.error : '';
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let ignore = false;
-    fetchMonthRows(table, `${monthKey}-01`, `${monthKey}-${pad(daysInMonth)}`)
-      .then(rows => { if (!ignore) setLoaded({ key: queryKey, token: refreshToken, rows, error: '' }); })
+    fetchSubmissionSummary(table, startDate, endDate)
+      .then(result => { if (!ignore) setLoaded({ key: queryKey, token: refreshToken, rows: result, error: '' }); })
       .catch((err: Error) => { if (!ignore) setLoaded({ key: queryKey, token: refreshToken, rows: [], error: err.message }); });
     return () => { ignore = true; };
-  }, [table, monthKey, daysInMonth, queryKey, refreshToken]);
+  }, [table, startDate, endDate, queryKey, refreshToken]);
 
   // building -> hari -> daftar nama petugas
   const byBuilding = useMemo(() => {
     const map = new Map<string, Map<number, string[]>>();
-    if (!loaded || loaded.key !== queryKey) return map;
-    for (const row of loaded.rows) {
+    for (const row of rows || []) {
       if (!row.building || !row.submission_date?.startsWith(monthKey)) continue;
       const day = Number(row.submission_date.slice(8, 10));
       const days = map.get(row.building) || new Map<number, string[]>();
@@ -78,7 +66,7 @@ export default function MonthlyCoverage({ table, systemName, buildings, date, re
       map.set(row.building, days);
     }
     return map;
-  }, [loaded, queryKey, monthKey]);
+  }, [rows, monthKey]);
 
   const today = localToday();
   const isCurrentMonth = today.startsWith(monthKey);
@@ -118,13 +106,16 @@ export default function MonthlyCoverage({ table, systemName, buildings, date, re
           <p className="mt-1 text-xs text-text2">
             {isLoading
               ? 'Memuat rekap...'
-              : loaded?.error
-                ? `Gagal memuat rekap: ${loaded.error}`
+              : loadError && !rows
+                ? `Gagal memuat rekap: ${loadError}`
                 : lastClosedDay === 0
                   ? 'Belum ada tanggal yang lewat di bulan ini.'
                   : totalEmpty === 0
                     ? 'Semua gedung lengkap sampai kemarin.'
                     : `${totalEmpty} tanggal kosong di ${buildingsWithEmpty} dari ${buildings.length} gedung${isCurrentMonth ? ' (sampai kemarin)' : ''}.`}
+            {isRefreshing && (
+              <span className="ml-2 inline-flex items-center gap-1 text-meta"><Loader2 size={11} className="animate-spin" /> memperbarui</span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-text2">
