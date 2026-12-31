@@ -22,10 +22,18 @@ const SUMMARY_COLUMNS = 'building, submission_date, inspector_name, daily_ticket
 // Diingat per sesi supaya tidak mencoba fungsi yang belum ada di setiap pemanggilan.
 let rpcUnavailable = false;
 
-// Hasil terakhir per (tabel, rentang): ditampilkan langsung saat halaman dibuka lagi, lalu diperbarui di belakang.
+// Hasil terakhir per (tabel, rentang, gedung): ditampilkan langsung saat dibuka lagi, lalu diperbarui di belakang.
 const cache = new Map<string, SubmissionSummary[]>();
-const cacheKey = (table: LogTable, start: string, end: string) => `${table}|${start}|${end}`;
-export const peekSubmissionSummary = (table: LogTable, start: string, end: string) => cache.get(cacheKey(table, start, end));
+const cacheKey = (table: LogTable, start: string, end: string, building = '') => `${table}|${start}|${end}|${building}`;
+export const peekSubmissionSummary = (table: LogTable, start: string, end: string, building?: string) => {
+  const exact = cache.get(cacheKey(table, start, end, building));
+  if (exact || !building) return exact;
+  const all = cache.get(cacheKey(table, start, end));
+  if (!all) return undefined;
+  const filtered = all.filter(row => row.building === building);
+  cache.set(cacheKey(table, start, end, building), filtered);
+  return filtered;
+};
 
 const isMissingFunction = (error: { code?: string; message?: string } | null) =>
   !!error && (error.code === 'PGRST202' || error.code === '42883' || /could not find the function/i.test(error.message || ''));
@@ -51,15 +59,16 @@ const fetchViaRpc = async (table: LogTable, start: string, end: string) => {
   }
 };
 
-const fetchViaLogs = async (table: LogTable, start: string, end: string) => {
-  const page = (index: number, withCount = false) =>
-    supabase
+const fetchViaLogs = async (table: LogTable, start: string, end: string, building?: string) => {
+  const page = (index: number, withCount = false) => {
+    let query = supabase
       .from(table)
       .select(SUMMARY_COLUMNS, withCount ? { count: 'exact' } : undefined)
       .gte('submission_date', start)
-      .lte('submission_date', end)
-      .order('id', { ascending: true })
-      .range(index * PAGE_SIZE, index * PAGE_SIZE + PAGE_SIZE - 1);
+      .lte('submission_date', end);
+    if (building) query = query.eq('building', building);
+    return query.order('id', { ascending: true }).range(index * PAGE_SIZE, index * PAGE_SIZE + PAGE_SIZE - 1);
+  };
 
   // Halaman pertama sekalian menghitung total, sisanya diambil paralel.
   const first = await page(0, true);
@@ -87,14 +96,21 @@ const fetchViaLogs = async (table: LogTable, start: string, end: string) => {
   return dedupe(rows);
 };
 
-export const fetchSubmissionSummary = async (table: LogTable, start: string, end: string) => {
-  let rows: SubmissionSummary[] | null = null;
+// building diisi: hanya ringkasan gedung itu (jalur lama juga hanya mengambil baris gedung itu).
+export const fetchSubmissionSummary = async (table: LogTable, start: string, end: string, building?: string) => {
   if (!rpcUnavailable) {
     const result = await fetchViaRpc(table, start, end);
-    if (result.rows) rows = dedupe(result.rows);
-    else if (isMissingFunction(result.error)) rpcUnavailable = true;
+    if (result.rows) {
+      const all = dedupe(result.rows); // ringkasan semua gedung sudah kecil, jadi disaring di sini
+      cache.set(cacheKey(table, start, end), all);
+      if (!building) return all;
+      const filtered = all.filter(row => row.building === building);
+      cache.set(cacheKey(table, start, end, building), filtered);
+      return filtered;
+    }
+    if (isMissingFunction(result.error)) rpcUnavailable = true;
   }
-  if (!rows) rows = await fetchViaLogs(table, start, end);
-  cache.set(cacheKey(table, start, end), rows);
+  const rows = await fetchViaLogs(table, start, end, building);
+  cache.set(cacheKey(table, start, end, building), rows);
   return rows;
 };

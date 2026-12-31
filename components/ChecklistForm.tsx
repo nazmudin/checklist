@@ -578,11 +578,11 @@ export default function ChecklistForm({
         )}
       </div>
 
-      {/* 3. REKAP BULANAN: tanggal kosong per gedung di bulan tanggal terpilih */}
+      {/* 3. REKAP BULANAN: tanggal kosong gedung terpilih di bulan tanggal terpilih */}
       <MonthlyCoverage
         table={activeChecklist.id === 'cctv' ? 'logs' : 'logs_ac'}
         systemName={activeChecklist.name}
-        buildings={availableBuildings}
+        building={building}
         date={date}
         refreshToken={isSubmitting}
       />
