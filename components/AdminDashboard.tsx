@@ -5,6 +5,7 @@ import { Users, Settings, Database, Printer, Menu, X, Plus, Trash2, Search, Load
 // Import tipe data dari bapaknya (page.tsx)
 import { ChecklistType, AppUser } from '@/app/page';
 import DataManager from '@/components/DataManager';
+import InspectorNamesManager from '@/components/InspectorNamesManager';
 import { callAdminApi, generateReadablePassword } from '@/lib/adminApi';
 import { isImageDataUrl, prepareUploadedSignature, readStoredSignature } from '@/lib/signatureImage';
 import SignaturePadModal from '@/components/SignaturePadModal';
@@ -1365,6 +1366,9 @@ const generateMonthlyReport = async (month: number, year: number, type: 'cctv' |
                 </li>
               ))}
             </ul>
+
+            {/* Nama untuk dropdown Inspector Name di akun petugas */}
+            <InspectorNamesManager />
           </div>
         )}
 {adminView === 'items' && (

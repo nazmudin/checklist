@@ -7,6 +7,7 @@ import type { ChecklistType, AppUser, ChecklistItem } from '@/app/page';
 import { getDraftKey, itemHasContent, pruneOldDrafts, readDraft, removeDraft, writeDraft, type DraftItemState } from '@/lib/checklistDraft';
 import MonthlyCoverage from '@/components/MonthlyCoverage';
 import { fetchSubmissionSummary } from '@/lib/submissionSummary';
+import { fetchInspectorNames, type InspectorList } from '@/lib/inspectors';
 
 type CheckStatus = 'OK' | 'Issue';
 
@@ -52,6 +53,8 @@ interface ChecklistFormProps {
   isSubmitting: boolean;
   handleSubmit: (e: React.FormEvent) => void;
   setView: (v: 'selection' | 'form' | 'admin') => void;
+  inspectorName: string; // nama yang dipilih di dropdown (akun petugas)
+  setInspectorName: (val: string) => void;
 }
 
 const PENDING_PREVIEW_LIMIT = 10;
@@ -60,8 +63,24 @@ const emptyEntries = (item: ChecklistItem): ChecklistItem => ({ ...item, status:
 
 export default function ChecklistForm({
   activeChecklist, currentUser, date, setDate, building, setBuilding, ticket, setTicket,
-  assets, formItems, setFormItems, handleStatusChange, isSubmitting, handleSubmit
+  assets, formItems, setFormItems, handleStatusChange, isSubmitting, handleSubmit, inspectorName, setInspectorName
 }: ChecklistFormProps) {
+  // Akun petugas bisa dipakai banyak orang: Inspector Name dipilih dari daftar yang dikelola admin.
+  // Daftar belum ada / kosong -> tetap memakai nama akun seperti sebelumnya.
+  const isStaff = currentUser?.role !== 'admin';
+  const [inspectorList, setInspectorList] = useState<InspectorList | null>(null);
+  useEffect(() => {
+    if (!isStaff) return;
+    let ignore = false;
+    fetchInspectorNames().then(result => { if (!ignore) setInspectorList(result); });
+    return () => { ignore = true; };
+  }, [isStaff]);
+  const inspectorOptions = inspectorList?.status === 'ready' ? inspectorList.names.map(n => n.name) : [];
+  const useInspectorDropdown = isStaff && inspectorOptions.length > 0;
+  const isLoadingInspectors = isStaff && inspectorList === null;
+  const inspectorMissing = useInspectorDropdown && !inspectorName;
+  // Nama yang sudah dipilih tapi kemudian dihapus admin tetap ditampilkan supaya pilihan tidak hilang diam-diam.
+  const inspectorChoices = inspectorName && useInspectorDropdown && !inspectorOptions.includes(inspectorName) ? [inspectorName, ...inspectorOptions] : inspectorOptions;
 
   const [todaySubmissions, setTodaySubmissions] = useState<Submission[]>([]);
   // Pending issue disimpan bersama nama gedungnya supaya data gedung lama tidak sempat tampil saat ganti gedung.
@@ -411,7 +430,24 @@ export default function ChecklistForm({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           <div>
             <label className="text-xs font-semibold text-grey-4 uppercase tracking-wider block mb-2 font-mono">Inspector Name <span className="text-red-500">*</span></label>
-            <input type="text" disabled value={currentUser?.name || ''} className="w-full bg-grey-1 border border-line rounded-md py-3 px-4 font-medium text-text2 cursor-not-allowed" />
+            {useInspectorDropdown ? (
+              <>
+                <select
+                  aria-label="Inspector Name"
+                  value={inspectorName}
+                  onChange={e => setInspectorName(e.target.value)}
+                  className={`w-full bg-white border rounded-md py-3 px-4 font-medium outline-none focus:ring-2 focus:ring-bdx-blue/20 ${inspectorMissing ? 'border-bdx-blue' : 'border-line-strong'}`}
+                >
+                  <option value="">-- Pilih nama Anda --</option>
+                  {inspectorChoices.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
+                {inspectorMissing && <p className="mt-2 text-[11px] font-medium text-bdx-blue">Akun ini dipakai bersama: pilih nama Anda sebelum submit.</p>}
+              </>
+            ) : isLoadingInspectors ? (
+              <select disabled aria-label="Inspector Name" className="w-full bg-grey-1 border border-line rounded-md py-3 px-4 font-medium text-text2"><option>Memuat nama...</option></select>
+            ) : (
+              <input type="text" disabled value={currentUser?.name || ''} className="w-full bg-grey-1 border border-line rounded-md py-3 px-4 font-medium text-text2 cursor-not-allowed" />
+            )}
           </div>
           <div>
             <label className="text-xs font-semibold text-grey-4 uppercase tracking-wider block mb-2 font-mono">Check Date <span className="text-red-500">*</span></label>
@@ -669,7 +705,7 @@ export default function ChecklistForm({
           </p>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-line overflow-hidden">
+        <form onSubmit={e => { if (inspectorMissing || isLoadingInspectors) { e.preventDefault(); return; } handleSubmit(e); }} className="bg-white rounded-lg border border-line overflow-hidden">
           <div className="hidden md:block overflow-x-auto min-h-[300px]">
             <table className="w-full text-left">
               <thead className="bg-white text-grey-4 border-b border-ink">
@@ -823,11 +859,11 @@ export default function ChecklistForm({
 
             <button
               type="submit"
-              disabled={isSubmitting || !building || !isAllChecked}
-              className={`w-full md:w-auto text-white px-10 py-4 rounded-lg font-semibold  flex justify-center items-center gap-3 transition-all ${isSubmitting || !building || !isAllChecked ? 'bg-grey-2 cursor-not-allowed opacity-50' : 'bg-bdx-blue hover:scale-105 hover:bg-bdx-blue-hover active:scale-95'}`}
+              disabled={isSubmitting || !building || !isAllChecked || inspectorMissing || isLoadingInspectors}
+              className={`w-full md:w-auto text-white px-10 py-4 rounded-lg font-semibold  flex justify-center items-center gap-3 transition-all ${isSubmitting || !building || !isAllChecked || inspectorMissing || isLoadingInspectors ? 'bg-grey-2 cursor-not-allowed opacity-50' : 'bg-bdx-blue hover:scale-105 hover:bg-bdx-blue-hover active:scale-95'}`}
             >
               {isSubmitting ? <Loader2 className="animate-spin" /> : <Check size={20} strokeWidth={3} />}
-              {isAllChecked ? 'Submit checklist sekarang' : building && remainingCheckpointCount > 0 ? `Lengkapi ${remainingCheckpointCount} checkpoint lagi` : 'Lengkapi semua item'}
+              {isAllChecked ? (inspectorMissing ? 'Pilih Inspector Name dulu' : 'Submit checklist sekarang') : building && remainingCheckpointCount > 0 ? `Lengkapi ${remainingCheckpointCount} checkpoint lagi` : 'Lengkapi semua item'}
             </button>
           </div>
         </form>

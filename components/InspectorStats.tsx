@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { fetchInspectorNames } from '@/lib/inspectors';
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Loader2, RefreshCw, Trophy, UserX } from 'lucide-react';
 
 type StatSystem = 'all' | 'cctv' | 'access';
@@ -127,6 +128,14 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
   const [sortKey, setSortKey] = useState<SortKey>('submissions');
   const [refreshToken, setRefreshToken] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; result?: StatsResult; error?: string }>({ key: '' });
+  // Daftar nama dropdown Inspector Name (dikelola admin). Kalau ada, dipakai untuk "Belum checklist"
+  // karena akun petugas dipakai bersama; kalau kosong/belum ada, tetap nama akun petugas.
+  const [rosterNames, setRosterNames] = useState<string[]>([]);
+  useEffect(() => {
+    let ignore = false;
+    fetchInspectorNames().then((list) => { if (!ignore && list.status === 'ready') setRosterNames(list.names.map((row) => row.name)); });
+    return () => { ignore = true; };
+  }, [refreshToken]);
 
   const queryKey = `${year}-${month}|${system}|${building}|${refreshToken}`;
   const isLoading = loaded.key !== queryKey;
@@ -163,12 +172,13 @@ export default function InspectorStats({ cctvBuildings, accessBuildings, users }
   const inactiveUsers = useMemo(() => {
     if (!result) return [];
     const active = new Set(result.inspectors.map((stat) => stat.name.toLowerCase()));
-    return users
-      .filter((user) => user.role !== 'admin')
-      .map((user) => normalizeName(user.full_name))
+    const roster = rosterNames.length > 0
+      ? rosterNames.map((name) => normalizeName(name))
+      : users.filter((user) => user.role !== 'admin').map((user) => normalizeName(user.full_name));
+    return roster
       .filter((name) => name && !active.has(name.toLowerCase()))
       .sort((a, b) => a.localeCompare(b));
-  }, [result, users]);
+  }, [result, users, rosterNames]);
 
   const buildingOptions = system === 'cctv' ? cctvBuildings : system === 'access' ? accessBuildings : [...cctvBuildings, ...accessBuildings];
   const topInspector = ranked[0];
