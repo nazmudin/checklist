@@ -47,6 +47,8 @@ export default function App() {
   const [assets, setAssets] = useState<any[]>([]);
   const [formItems, setFormItems] = useState<ChecklistItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Akun petugas dipakai bersama: nama yang dipilih di dropdown Inspector Name. Dikosongkan tiap logout.
+  const [inspectorName, setInspectorName] = useState('');
 
   // --- CEK SESSION & FETCH PROFIL DB ---
   useEffect(() => {
@@ -101,12 +103,13 @@ export default function App() {
     setIsLoggingIn(false);
   };
 
-  const handleLogout = async () => { setPassword(''); await supabase.auth.signOut(); setView('selection'); };
+  const handleLogout = async () => { setPassword(''); setInspectorName(''); await supabase.auth.signOut(); setView('selection'); };
 
   // Auto logout: hanya perangkat ini (scope local). Halaman & isian form tidak direset, draft tetap di perangkat,
   // jadi setelah login lagi petugas kembali ke form yang sama.
   const handleIdleLogout = async () => {
     setPassword('');
+    setInspectorName(''); // akun bisa dipakai orang lain: nama harus dipilih lagi setelah login
     setMsg({ t: 'i', text: `Anda keluar otomatis karena tidak ada aktivitas selama ${IDLE_LOGOUT_MINUTES} menit. Masuk lagi untuk melanjutkan; isian checklist tidak hilang.` });
     await supabase.auth.signOut({ scope: 'local' });
   };
@@ -143,11 +146,13 @@ export default function App() {
     setIsSubmitting(true);
     const records: any[] = [];
     const targetTable = activeChecklist.id === 'cctv' ? 'logs' : 'logs_ac';
+    // Admin: nama akunnya. Petugas: nama yang dipilih di dropdown (kalau daftar nama belum ada: nama akun).
+    const inspectorForSubmit = currentUser.role === 'admin' ? currentUser.name : (inspectorName.trim() || currentUser.name);
     
     formItems.filter(item => item.building === building).forEach(item => {
       activeChecklist.checkpoints.forEach(cp => {
         records.push({
-          building, inspector_name: currentUser?.name, submission_date: date, daily_ticket: ticket,
+          building, inspector_name: inspectorForSubmit, submission_date: date, daily_ticket: ticket,
           asset_code: item.assetCode, asset_name: item.assetName, checkpoint: cp,
           status: item.status[cp] || 'N/A', notes: item.notes[cp] || '', ticket_number: item.tickets[cp] || ''
         });
@@ -225,7 +230,8 @@ export default function App() {
             ticket={ticket} setTicket={setTicket} assets={assets} 
             formItems={formItems} setFormItems={setFormItems} 
             handleStatusChange={handleStatusChange} isSubmitting={isSubmitting} 
-            handleSubmit={handleSubmit} setView={setView} 
+            handleSubmit={handleSubmit} setView={setView}
+            inspectorName={inspectorName} setInspectorName={setInspectorName}
           />
         )}
         
