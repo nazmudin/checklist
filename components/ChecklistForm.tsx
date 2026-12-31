@@ -8,6 +8,7 @@ import { getDraftKey, itemHasContent, pruneOldDrafts, readDraft, removeDraft, wr
 import MonthlyCoverage from '@/components/MonthlyCoverage';
 import { fetchSubmissionSummary } from '@/lib/submissionSummary';
 import { fetchInspectorNames, type InspectorList } from '@/lib/inspectors';
+import { useStickyTableHead } from '@/lib/useStickyTableHead';
 
 type CheckStatus = 'OK' | 'Issue';
 
@@ -58,6 +59,8 @@ interface ChecklistFormProps {
 }
 
 const PENDING_PREVIEW_LIMIT = 10;
+// Posisi toolbar sticky dari atas layar di tablet & desktop (sama dengan sm:top-[72px] pada toolbar).
+const STICKY_TOOLBAR_TOP = 72;
 const isFilled = (value: CheckStatus | null | undefined) => value === 'OK' || value === 'Issue';
 const emptyEntries = (item: ChecklistItem): ChecklistItem => ({ ...item, status: {}, notes: {}, tickets: {}, masterTicket: '', masterNote: '' });
 
@@ -93,6 +96,12 @@ export default function ChecklistForm({
   const cardRefs = useRef(new Map<string, HTMLLIElement>());
 
   const checkpoints = activeChecklist?.checkpoints ?? [];
+
+  // Header tabel sticky di tablet & desktop (lihat lib/useStickyTableHead.ts).
+  const {
+    toolbarRef: stickyToolbarRef, tableRef: stickyTableRef, scrollRef: tableScrollRef,
+    stickyHeadRef, syncScroll: syncStickyHead, toolbarHeight: stickyToolbarHeight, layout: headLayout,
+  } = useStickyTableHead(checkpoints.join('|'));
   const submittedBuildings = todaySubmissions.map(sub => sub.building);
   const isSelectedBuildingSubmitted = Boolean(building) && submittedBuildings.includes(building);
 
@@ -422,6 +431,14 @@ export default function ChecklistForm({
 
   const showWorkArea = Boolean(building) && !isSelectedBuildingSubmitted && !isAllBuildingsSubmitted;
 
+  const renderHeaderCells = () => (
+    <>
+      <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-wider w-[15%] font-mono">Asset Code</th>
+      <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-wider w-[25%] font-mono">Asset Name</th>
+      {checkpoints.map(cp => (<th key={cp} className="px-4 py-4 text-[10px] font-medium uppercase tracking-wider text-center font-mono">{cp}</th>))}
+    </>
+  );
+
   return (
     <div className="space-y-6 animate-in fade-in duration-700">
 
@@ -625,7 +642,7 @@ export default function ChecklistForm({
 
       {/* TOOLBAR CEPAT (STICKY): progress, cari aset, isi sisa OK, lompat ke item kosong */}
       {showWorkArea && filteredItems.length > 0 && (
-        <div className="sticky top-[68px] sm:top-[72px] z-40 bg-white/95 backdrop-blur border border-line rounded-lg p-3 md:p-4 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4">
+        <div ref={stickyToolbarRef} className="sticky top-[68px] sm:top-[72px] z-40 bg-white/95 backdrop-blur border border-line rounded-lg p-3 md:p-4 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-1.5 md:mb-2">
               <p className="text-sm font-semibold text-ink">
@@ -705,15 +722,25 @@ export default function ChecklistForm({
           </p>
         </div>
       ) : (
-        <form onSubmit={e => { if (inspectorMissing || isLoadingInspectors) { e.preventDefault(); return; } handleSubmit(e); }} className="bg-white rounded-lg border border-line overflow-hidden">
-          <div className="hidden md:block overflow-x-auto min-h-[300px]">
-            <table className="w-full text-left">
+        <form onSubmit={e => { if (inspectorMissing || isLoadingInspectors) { e.preventDefault(); return; } handleSubmit(e); }} className="bg-white rounded-lg border border-line overflow-clip">
+          {/* Salinan header yang menempel di bawah toolbar saat digulir; saat tidak digulir menutupi header asli persis. */}
+          {headLayout && headLayout.height > 0 && (
+            <div
+              aria-hidden="true"
+              data-sticky-head
+              className="hidden md:block sticky z-30 overflow-hidden bg-white pointer-events-none"
+              style={{ top: STICKY_TOOLBAR_TOP + stickyToolbarHeight, height: headLayout.height, marginBottom: -headLayout.height }}
+            >
+              <table ref={stickyHeadRef} className="text-left table-fixed" style={{ width: headLayout.width }}>
+                <colgroup>{headLayout.widths.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+                <thead className="bg-white text-grey-4 border-b border-ink"><tr>{renderHeaderCells()}</tr></thead>
+              </table>
+            </div>
+          )}
+          <div ref={tableScrollRef} onScroll={syncStickyHead} className="hidden md:block overflow-x-auto min-h-[300px]">
+            <table ref={stickyTableRef} className="w-full text-left">
               <thead className="bg-white text-grey-4 border-b border-ink">
-                <tr>
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-wider w-[15%] font-mono">Asset Code</th>
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-wider w-[25%] font-mono">Asset Name</th>
-                  {checkpoints.map(cp => (<th key={cp} className="px-4 py-4 text-[10px] font-medium uppercase tracking-wider text-center font-mono">{cp}</th>))}
-                </tr>
+                <tr>{renderHeaderCells()}</tr>
               </thead>
               {!building ? (
                 <tbody><tr><td colSpan={2 + checkpoints.length} className="text-center py-20"><p className="text-meta font-medium italic text-lg">Please select a building to show assets.</p></td></tr></tbody>
