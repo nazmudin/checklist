@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { Check, X, Loader2, ClipboardCheck, Info, Search, CheckCheck, ArrowDownToLine, Eraser, Save, CornerDownRight } from 'lucide-react';
 import type { ChecklistType, AppUser, ChecklistItem } from '@/app/page';
 import { getDraftKey, itemHasContent, pruneOldDrafts, readDraft, removeDraft, writeDraft, type DraftItemState } from '@/lib/checklistDraft';
+import MonthlyCoverage from '@/components/MonthlyCoverage';
 
 type CheckStatus = 'OK' | 'Issue';
 
@@ -576,6 +577,14 @@ export default function ChecklistForm({
           </div>
         )}
       </div>
+
+      {/* 3. REKAP BULANAN: tanggal kosong per gedung di bulan tanggal terpilih */}
+      <MonthlyCoverage
+        table={activeChecklist.id === 'cctv' ? 'logs' : 'logs_ac'}
+        buildings={availableBuildings}
+        date={date}
+        refreshToken={isSubmitting}
+      />
 
       {/* TOOLBAR CEPAT (STICKY): progress, cari aset, isi sisa OK, lompat ke item kosong */}
       {showWorkArea && filteredItems.length > 0 && (
