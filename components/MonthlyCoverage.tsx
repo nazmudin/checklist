@@ -10,7 +10,7 @@ import { CalendarDays, Loader2 } from 'lucide-react';
 interface MonthlyCoverageProps {
   table: 'logs' | 'logs_ac';
   systemName: string; // nama sistem halaman ini, mis. "Access Control"
-  buildings: string[];
+  building: string; // gedung yang dipilih di form; kosong = belum pilih (rekap tidak dimuat)
   date: string; // tanggal terpilih di form (YYYY-MM-DD); bulan rekap mengikuti tanggal ini
   refreshToken?: unknown; // berubah setelah submit supaya rekap dimuat ulang
 }
@@ -26,18 +26,19 @@ const localToday = () => {
 // "Irwan Herdiansyah" -> "IRW" (seperti kolom Initial di laporan).
 const toInitial = (name: string) => (name.trim().split(/\s+/)[0] || '').slice(0, 3).toUpperCase();
 
-export default function MonthlyCoverage({ table, systemName, buildings, date, refreshToken }: MonthlyCoverageProps) {
+export default function MonthlyCoverage({ table, systemName, building, date, refreshToken }: MonthlyCoverageProps) {
   const [year, month] = (date || localToday()).split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const monthKey = `${year}-${pad(month)}`;
   const startDate = `${monthKey}-01`;
   const endDate = `${monthKey}-${pad(daysInMonth)}`;
-  const queryKey = `${table}|${monthKey}`;
+  const queryKey = `${table}|${monthKey}|${building}`;
+  const buildings = building ? [building] : [];
 
   const [loaded, setLoaded] = useState<{ key: string; token: unknown; rows: SubmissionSummary[]; error: string } | null>(null);
   // Data yang ditampilkan: hasil terbaru untuk bulan ini, atau cache dari kunjungan sebelumnya (langsung tampil).
   const freshRows = loaded && loaded.key === queryKey && !loaded.error ? loaded.rows : null;
-  const rows = freshRows ?? peekSubmissionSummary(table, startDate, endDate) ?? null;
+  const rows = building ? freshRows ?? peekSubmissionSummary(table, startDate, endDate, building) ?? null : null;
   const isFetching = !loaded || loaded.key !== queryKey || loaded.token !== refreshToken;
   const isLoading = isFetching && !rows; // belum ada data sama sekali
   const isRefreshing = isFetching && !!rows; // data lama tampil, sedang diperbarui
@@ -45,12 +46,13 @@ export default function MonthlyCoverage({ table, systemName, buildings, date, re
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!building) return;
     let ignore = false;
-    fetchSubmissionSummary(table, startDate, endDate)
+    fetchSubmissionSummary(table, startDate, endDate, building)
       .then(result => { if (!ignore) setLoaded({ key: queryKey, token: refreshToken, rows: result, error: '' }); })
       .catch((err: Error) => { if (!ignore) setLoaded({ key: queryKey, token: refreshToken, rows: [], error: err.message }); });
     return () => { ignore = true; };
-  }, [table, startDate, endDate, queryKey, refreshToken]);
+  }, [table, startDate, endDate, building, queryKey, refreshToken]);
 
   // building -> hari -> daftar nama petugas
   const byBuilding = useMemo(() => {
@@ -82,8 +84,7 @@ export default function MonthlyCoverage({ table, systemName, buildings, date, re
     for (let d = 1; d <= lastClosedDay; d++) if (!filled?.has(d)) count++;
     return count;
   };
-  const totalEmpty = buildings.reduce((sum, b) => sum + emptyCountFor(b), 0);
-  const buildingsWithEmpty = buildings.filter(b => emptyCountFor(b) > 0).length;
+  const totalEmpty = building ? emptyCountFor(building) : 0;
 
   // Di layar sempit, geser tabel supaya tanggal hari ini (dan beberapa hari sebelumnya) langsung terlihat.
   useEffect(() => {
@@ -91,41 +92,41 @@ export default function MonthlyCoverage({ table, systemName, buildings, date, re
     if (!box || !todayDay || box.scrollWidth <= box.clientWidth) return;
     const cell = box.querySelector<HTMLElement>(`[data-day="${todayDay}"]`);
     if (cell) box.scrollLeft = Math.max(0, cell.offsetLeft + cell.offsetWidth - box.clientWidth + 8);
-  }, [todayDay, monthKey, buildings.length]);
-
-  if (!buildings.length) return null;
+  }, [todayDay, monthKey, building, isLoading]);
 
   return (
     <section className="bg-white border border-line rounded-lg p-4 sm:p-6" aria-labelledby="monthly-coverage-title">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className={`flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${building ? 'mb-4' : ''}`}>
         <div>
           <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Rekap bulanan · {systemName}</p>
           <h3 id="monthly-coverage-title" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
             <CalendarDays size={18} strokeWidth={1.75} className="text-grey-4" /> Tanggal kosong · {MONTH_LABELS[month - 1]} {year}
           </h3>
           <p className="mt-1 text-xs text-text2">
-            {isLoading
-              ? 'Memuat rekap...'
-              : loadError && !rows
-                ? `Gagal memuat rekap: ${loadError}`
-                : lastClosedDay === 0
-                  ? 'Belum ada tanggal yang lewat di bulan ini.'
-                  : totalEmpty === 0
-                    ? 'Semua gedung lengkap sampai kemarin.'
-                    : `${totalEmpty} tanggal kosong di ${buildingsWithEmpty} dari ${buildings.length} gedung${isCurrentMonth ? ' (sampai kemarin)' : ''}.`}
+            {!building
+              ? 'Pilih gedung di atas untuk melihat tanggal yang masih kosong bulan ini.'
+              : isLoading
+                ? `Memuat rekap ${building}...`
+                : loadError && !rows
+                  ? `Gagal memuat rekap: ${loadError}`
+                  : lastClosedDay === 0
+                    ? 'Belum ada tanggal yang lewat di bulan ini.'
+                    : totalEmpty === 0
+                      ? `${building} lengkap${isCurrentMonth ? ' sampai kemarin' : ''}.`
+                      : `${building}: ${totalEmpty} tanggal kosong${isCurrentMonth ? ' (sampai kemarin)' : ''}.`}
             {isRefreshing && (
               <span className="ml-2 inline-flex items-center gap-1 text-meta"><Loader2 size={11} className="animate-spin" /> memperbarui</span>
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-text2">
+        {building && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-text2">
           <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center rounded-[3px] text-bdx-blue">✓</span> Sudah</span>
           <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center rounded-[3px] bg-rose-50 font-medium text-rose-600">–</span> Kosong</span>
           <span className="flex items-center gap-1.5"><span className="h-4 w-4 rounded-[3px] border border-dashed border-bdx-blue" /> Hari ini</span>
-        </div>
+        </div>}
       </div>
 
-      <div ref={scrollRef} className="relative overflow-x-auto rounded-md border border-line">
+      {building && <div ref={scrollRef} className="relative overflow-x-auto rounded-md border border-line">
         {isLoading && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/70"><Loader2 className="animate-spin text-bdx-blue" size={24} /></div>
         )}
@@ -195,7 +196,7 @@ export default function MonthlyCoverage({ table, systemName, buildings, date, re
             })}
           </tbody>
         </table>
-      </div>
+      </div>}
     </section>
   );
 }
