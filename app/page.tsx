@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, consumeAuthRedirect, clearAuthRedirectFromUrl } from '@/lib/supabase';
 import { Check, X, LayoutDashboard, Loader2, ChevronRight, LogOut, KeyRound, ClipboardCheck } from 'lucide-react';
 import LoginForm from '@/components/LoginForm';
@@ -9,6 +9,12 @@ import AdminDashboard from '@/components/AdminDashboard';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
 import BrandMark from '@/components/BrandMark';
 import { getDraftKey, removeDraft } from '@/lib/checklistDraft';
+import { useIdleLogout, markLoginActivity, clearLastActivity } from '@/lib/useIdleLogout';
+import IdleWarning from '@/components/IdleWarning';
+
+// Auto logout setelah tidak ada aktivitas (sentuh/klik/ketik/scroll) selama ini. Peringatan muncul 60 detik sebelumnya.
+const IDLE_LOGOUT_MINUTES = 30;
+const IDLE_WARNING_SECONDS = 60;
 
 // --- TIPE DATA & DATA STATIS ---
 export interface ChecklistType { id: string; name: string; description: string; checkpoints: string[]; }
@@ -26,7 +32,8 @@ export default function App() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [msg, setMsg] = useState<{t: 's' | 'e', text: string} | null>(null);
+  const [msg, setMsg] = useState<{t: 's' | 'e' | 'i', text: string} | null>(null);
+  const lastUserIdRef = useRef<string | null>(null);
 
   const [view, setView] = useState<'selection' | 'form' | 'admin'>('selection');
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
@@ -46,12 +53,19 @@ export default function App() {
     const fetchUserProfile = async (userId: string) => {
       const { data, error } = await supabase.from('user_profiles').select('*').eq('id', userId).single();
       if (data && !error) {
+        // Login lagi sebagai orang yang sama (mis. setelah auto logout): lanjutkan form yang terakhir dibuka.
+        // Orang lain: mulai dari awal supaya isian petugas sebelumnya tidak terlihat.
+        if (lastUserIdRef.current && lastUserIdRef.current !== data.id) {
+          setView('selection'); setActiveChecklist(null); setBuilding(''); setTicket(''); setAssets([]); setFormItems([]);
+        }
+        lastUserIdRef.current = data.id;
         setCurrentUser({ id: data.id, name: data.full_name, role: data.role, allowedChecklists: data.allowed_checklists || [] });
       }
     };
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session?.user) fetchUserProfile(session.user.id);
+      else clearLastActivity();
 
       // Dibuka dari link email Supabase (reset password / magic link)?
       const redirect = consumeAuthRedirect();
@@ -62,8 +76,8 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       if (event === 'PASSWORD_RECOVERY') setPasswordModal('recovery');
-      if (session?.user) fetchUserProfile(session.user.id);
-      else { setCurrentUser(null); setPasswordModal(null); }
+      if (session?.user) { fetchUserProfile(session.user.id); setMsg(m => (m?.t === 'i' ? null : m)); }
+      else { setCurrentUser(null); setPasswordModal(null); clearLastActivity(); }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -80,12 +94,30 @@ export default function App() {
     e.preventDefault();
     setIsLoggingIn(true); setMsg(null);
     const loginEmail = username.includes('@') ? username.trim() : `${username.trim()}@gmail.com`;
+    markLoginActivity(); // mulai hitung waktu tidak aktif dari saat login
     const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: password.trim() });
-    if (error) setMsg({ t: 'e', text: error.message.includes('Email') ? 'Username/Sandi tidak valid.' : error.message });
+    if (error) { clearLastActivity(); setMsg({ t: 'e', text: error.message.includes('Email') ? 'Username/Sandi tidak valid.' : error.message }); }
+    else setPassword(''); // jangan tinggalkan password di form login setelah logout
     setIsLoggingIn(false);
   };
 
-  const handleLogout = async () => { await supabase.auth.signOut(); setView('selection'); };
+  const handleLogout = async () => { setPassword(''); await supabase.auth.signOut(); setView('selection'); };
+
+  // Auto logout: hanya perangkat ini (scope local). Halaman & isian form tidak direset, draft tetap di perangkat,
+  // jadi setelah login lagi petugas kembali ke form yang sama.
+  const handleIdleLogout = async () => {
+    setPassword('');
+    setMsg({ t: 'i', text: `Anda keluar otomatis karena tidak ada aktivitas selama ${IDLE_LOGOUT_MINUTES} menit. Masuk lagi untuk melanjutkan; isian checklist tidak hilang.` });
+    await supabase.auth.signOut({ scope: 'local' });
+  };
+
+  const idle = useIdleLogout({
+    enabled: Boolean(session && currentUser),
+    idleMs: IDLE_LOGOUT_MINUTES * 60_000,
+    warnMs: IDLE_WARNING_SECONDS * 1000,
+    busy: isSubmitting,
+    onTimeout: handleIdleLogout,
+  });
 
   const loadAssets = useCallback(async (typeId: string) => {
     const tableName = typeId === 'cctv' ? 'assets' : 'assets_ac';
@@ -206,6 +238,10 @@ export default function App() {
           <span className="font-mono">Private &amp; Confidential</span>
         </div>
       </footer>
+
+      {idle.secondsLeft !== null && (
+        <IdleWarning secondsLeft={idle.secondsLeft} onStay={idle.stayActive} onLogout={handleLogout} />
+      )}
 
       {passwordModal && currentUser?.role === 'admin' && session?.user?.email && (
         <ChangePasswordModal
