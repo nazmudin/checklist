@@ -1,6 +1,6 @@
 'use client';
 import React, { useState } from 'react';
-import { Lock, Loader2, X, Eye, EyeOff, Check } from 'lucide-react';
+import { Lock, Loader2, X, Eye, EyeOff, Check, Clock } from 'lucide-react';
 import BrandMark from '@/components/BrandMark';
 
 // Ini "Kabel Penghubung" (Props) biar file ini bisa ngobrol sama page.tsx
@@ -10,7 +10,7 @@ interface LoginFormProps {
   password: string;
   setPassword: (value: string) => void;
   isLoggingIn: boolean;
-  msg: { t: 's' | 'e'; text: string } | null;
+  msg: { t: 's' | 'e' | 'i'; text: string } | null;
   handleLogin: (e: React.FormEvent) => void;
 }
 
@@ -53,8 +53,8 @@ export default function LoginForm({
         <p className="text-sm text-text2 mb-8">Masuk dengan akun yang diberikan admin.</p>
         
         {msg && (
-          <div role="alert" className={`mb-6 p-4 rounded-md text-sm font-medium flex items-start gap-2 border ${msg.t === 's' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
-            {msg.t === 's' ? <Check size={16} className="mt-0.5 shrink-0" /> : <X size={16} className="mt-0.5 shrink-0" />} <span>{msg.text}</span>
+          <div role="alert" className={`mb-6 p-4 rounded-md text-sm font-medium flex items-start gap-2 border ${msg.t === 's' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : msg.t === 'i' ? 'bg-white text-ink border-line' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+            {msg.t === 's' ? <Check size={16} className="mt-0.5 shrink-0" /> : msg.t === 'i' ? <Clock size={16} className="mt-0.5 shrink-0 text-bdx-blue" /> : <X size={16} className="mt-0.5 shrink-0" />} <span>{msg.text}</span>
           </div>
         )}
 
