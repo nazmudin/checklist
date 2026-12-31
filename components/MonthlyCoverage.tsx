@@ -4,13 +4,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CalendarDays, Loader2 } from 'lucide-react';
 
-// Rekap satu bulan per gedung: tanggal mana yang sudah ada checklist (✓ + inisial petugas)
+// Rekap satu bulan per gedung untuk sistem halaman ini (seperti Today's Submissions, tapi sebulan): tanggal mana yang sudah ada checklist (✓ + inisial petugas)
 // dan mana yang masih kosong. Strukturnya mengikuti blok "Date & Initial" di laporan cetak.
 
 interface CoverageRow { building: string; submission_date: string; inspector_name: string | null; }
 
 interface MonthlyCoverageProps {
   table: 'logs' | 'logs_ac';
+  systemName: string; // nama sistem halaman ini, mis. "Access Control"
   buildings: string[];
   date: string; // tanggal terpilih di form (YYYY-MM-DD); bulan rekap mengikuti tanggal ini
   refreshToken?: unknown; // berubah setelah submit supaya rekap dimuat ulang
@@ -44,7 +45,7 @@ const fetchMonthRows = async (table: 'logs' | 'logs_ac', startDate: string, endD
   }
 };
 
-export default function MonthlyCoverage({ table, buildings, date, refreshToken }: MonthlyCoverageProps) {
+export default function MonthlyCoverage({ table, systemName, buildings, date, refreshToken }: MonthlyCoverageProps) {
   const [year, month] = (date || localToday()).split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const monthKey = `${year}-${pad(month)}`;
@@ -110,7 +111,7 @@ export default function MonthlyCoverage({ table, buildings, date, refreshToken }
     <section className="bg-white border border-line rounded-lg p-4 sm:p-6" aria-labelledby="monthly-coverage-title">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Rekap bulanan</p>
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-bdx-blue mb-1.5">Rekap bulanan · {systemName}</p>
           <h3 id="monthly-coverage-title" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
             <CalendarDays size={18} strokeWidth={1.75} className="text-grey-4" /> Tanggal kosong · {MONTH_LABELS[month - 1]} {year}
           </h3>

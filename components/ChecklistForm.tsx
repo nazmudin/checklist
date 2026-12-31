@@ -581,6 +581,7 @@ export default function ChecklistForm({
       {/* 3. REKAP BULANAN: tanggal kosong per gedung di bulan tanggal terpilih */}
       <MonthlyCoverage
         table={activeChecklist.id === 'cctv' ? 'logs' : 'logs_ac'}
+        systemName={activeChecklist.name}
         buildings={availableBuildings}
         date={date}
         refreshToken={isSubmitting}
