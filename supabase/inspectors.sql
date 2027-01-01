@@ -3,7 +3,8 @@
 --
 -- Cara pasang: Supabase Dashboard -> SQL Editor -> New query -> tempel seluruh isi file ini -> Run.
 -- Aman dijalankan ulang. Tidak mengubah tabel lain.
--- Selama tabel ini belum ada (atau masih kosong), akun petugas tetap memakai nama akunnya seperti sebelumnya.
+-- Akun petugas tidak pernah memakai nama akun: selama daftar ini kosong, akun petugas belum bisa submit.
+-- Pengaman tambahan di database (menolak laporan atas nama yang tidak ada di daftar): supabase/inspectors_guard.sql.
 
 create table if not exists public.inspectors (
   id bigint generated always as identity primary key,

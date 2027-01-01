@@ -143,11 +143,12 @@ export default function App() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!building || !ticket || !activeChecklist || !currentUser) return;
+    // Admin: nama akunnya. Petugas (akun dipakai bersama): WAJIB nama dari dropdown, tidak pernah nama akun.
+    const inspectorForSubmit = currentUser.role === 'admin' ? currentUser.name : inspectorName.trim();
+    if (!inspectorForSubmit) { setMsg({ t: 'e', text: 'Pilih Inspector Name dulu sebelum submit.' }); return; }
     setIsSubmitting(true);
     const records: any[] = [];
     const targetTable = activeChecklist.id === 'cctv' ? 'logs' : 'logs_ac';
-    // Admin: nama akunnya. Petugas: nama yang dipilih di dropdown (kalau daftar nama belum ada: nama akun).
-    const inspectorForSubmit = currentUser.role === 'admin' ? currentUser.name : (inspectorName.trim() || currentUser.name);
     
     formItems.filter(item => item.building === building).forEach(item => {
       activeChecklist.checkpoints.forEach(cp => {
