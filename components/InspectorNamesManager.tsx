@@ -71,7 +71,7 @@ export default function InspectorNamesManager() {
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <span>
             Tabel nama inspector belum dibuat. Jalankan sekali file <span className="font-mono">supabase/inspectors.sql</span> di
-            Supabase (SQL Editor, New query, tempel, Run), lalu muat ulang halaman ini. Sampai saat itu, akun petugas tetap memakai nama akunnya.
+            Supabase (SQL Editor, New query, tempel, Run), lalu muat ulang halaman ini. Sampai saat itu, akun petugas belum bisa submit checklist.
           </span>
         </div>
       ) : (
@@ -108,7 +108,7 @@ export default function InspectorNamesManager() {
               <p className="text-sm text-rose-600">Gagal memuat daftar: {list.message}</p>
             ) : names.length === 0 ? (
               <p className="rounded-md border border-dashed border-line-strong p-4 text-sm text-text2">
-                Belum ada nama. Selama daftar kosong, akun petugas memakai nama akunnya.
+                Belum ada nama. Selama daftar kosong, akun petugas belum bisa submit checklist.
               </p>
             ) : (
               <ul className="divide-y divide-line border-y border-line" aria-label="Daftar nama inspector">

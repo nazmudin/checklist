@@ -68,20 +68,29 @@ export default function ChecklistForm({
   activeChecklist, currentUser, date, setDate, building, setBuilding, ticket, setTicket,
   assets, formItems, setFormItems, handleStatusChange, isSubmitting, handleSubmit, inspectorName, setInspectorName
 }: ChecklistFormProps) {
-  // Akun petugas bisa dipakai banyak orang: Inspector Name dipilih dari daftar yang dikelola admin.
-  // Daftar belum ada / kosong -> tetap memakai nama akun seperti sebelumnya.
+  // Akun petugas dipakai banyak orang: Inspector Name WAJIB dipilih dari daftar yang dikelola admin,
+  // dan tidak pernah memakai nama akun. Daftar gagal dimuat / kosong -> submit ditahan dengan pesan + "Coba lagi".
   const isStaff = currentUser?.role !== 'admin';
   const [inspectorList, setInspectorList] = useState<InspectorList | null>(null);
+  const [inspectorReload, setInspectorReload] = useState(0);
   useEffect(() => {
     if (!isStaff) return;
     let ignore = false;
     fetchInspectorNames().then(result => { if (!ignore) setInspectorList(result); });
     return () => { ignore = true; };
-  }, [isStaff]);
+  }, [isStaff, inspectorReload]);
+  const retryInspectors = () => { setInspectorList(null); setInspectorReload(n => n + 1); };
   const inspectorOptions = inspectorList?.status === 'ready' ? inspectorList.names.map(n => n.name) : [];
   const useInspectorDropdown = isStaff && inspectorOptions.length > 0;
   const isLoadingInspectors = isStaff && inspectorList === null;
+  const inspectorUnavailable = isStaff && inspectorList !== null && !useInspectorDropdown;
+  const inspectorUnavailableText = inspectorList?.status === 'error'
+    ? 'Daftar nama inspector gagal dimuat. Periksa koneksi, lalu coba lagi.'
+    : inspectorList?.status === 'missing'
+      ? 'Daftar nama inspector belum disiapkan. Hubungi admin.'
+      : 'Belum ada nama inspector. Minta admin menambahkan nama di Panel Admin, menu Pengguna.';
   const inspectorMissing = useInspectorDropdown && !inspectorName;
+  const inspectorBlocksSubmit = inspectorMissing || isLoadingInspectors || inspectorUnavailable;
   // Nama yang sudah dipilih tapi kemudian dihapus admin tetap ditampilkan supaya pilihan tidak hilang diam-diam.
   const inspectorChoices = inspectorName && useInspectorDropdown && !inspectorOptions.includes(inspectorName) ? [inspectorName, ...inspectorOptions] : inspectorOptions;
 
@@ -462,6 +471,14 @@ export default function ChecklistForm({
               </>
             ) : isLoadingInspectors ? (
               <select disabled aria-label="Inspector Name" className="w-full bg-grey-1 border border-line rounded-md py-3 px-4 font-medium text-text2"><option>Memuat nama...</option></select>
+            ) : inspectorUnavailable ? (
+              <>
+                <select disabled aria-label="Inspector Name" className="w-full bg-grey-1 border border-rose-200 rounded-md py-3 px-4 font-medium text-text2"><option>Nama belum tersedia</option></select>
+                <p role="alert" className="mt-2 text-[11px] font-medium text-rose-600">
+                  {inspectorUnavailableText}{' '}
+                  <button type="button" onClick={retryInspectors} className="font-semibold text-bdx-blue underline underline-offset-2">Coba lagi</button>
+                </p>
+              </>
             ) : (
               <input type="text" disabled value={currentUser?.name || ''} className="w-full bg-grey-1 border border-line rounded-md py-3 px-4 font-medium text-text2 cursor-not-allowed" />
             )}
@@ -722,7 +739,7 @@ export default function ChecklistForm({
           </p>
         </div>
       ) : (
-        <form onSubmit={e => { if (inspectorMissing || isLoadingInspectors) { e.preventDefault(); return; } handleSubmit(e); }} className="bg-white rounded-lg border border-line overflow-clip">
+        <form onSubmit={e => { if (inspectorBlocksSubmit) { e.preventDefault(); return; } handleSubmit(e); }} className="bg-white rounded-lg border border-line overflow-clip">
           {/* Salinan header yang menempel di bawah toolbar saat digulir; saat tidak digulir menutupi header asli persis. */}
           {headLayout && headLayout.height > 0 && (
             <div
@@ -886,11 +903,11 @@ export default function ChecklistForm({
 
             <button
               type="submit"
-              disabled={isSubmitting || !building || !isAllChecked || inspectorMissing || isLoadingInspectors}
-              className={`w-full md:w-auto text-white px-10 py-4 rounded-lg font-semibold  flex justify-center items-center gap-3 transition-all ${isSubmitting || !building || !isAllChecked || inspectorMissing || isLoadingInspectors ? 'bg-grey-2 cursor-not-allowed opacity-50' : 'bg-bdx-blue hover:scale-105 hover:bg-bdx-blue-hover active:scale-95'}`}
+              disabled={isSubmitting || !building || !isAllChecked || inspectorBlocksSubmit}
+              className={`w-full md:w-auto text-white px-10 py-4 rounded-lg font-semibold  flex justify-center items-center gap-3 transition-all ${isSubmitting || !building || !isAllChecked || inspectorBlocksSubmit ? 'bg-grey-2 cursor-not-allowed opacity-50' : 'bg-bdx-blue hover:scale-105 hover:bg-bdx-blue-hover active:scale-95'}`}
             >
               {isSubmitting ? <Loader2 className="animate-spin" /> : <Check size={20} strokeWidth={3} />}
-              {isAllChecked ? (inspectorMissing ? 'Pilih Inspector Name dulu' : 'Submit checklist sekarang') : building && remainingCheckpointCount > 0 ? `Lengkapi ${remainingCheckpointCount} checkpoint lagi` : 'Lengkapi semua item'}
+              {isAllChecked ? (inspectorUnavailable ? 'Inspector Name belum tersedia' : inspectorMissing ? 'Pilih Inspector Name dulu' : 'Submit checklist sekarang') : building && remainingCheckpointCount > 0 ? `Lengkapi ${remainingCheckpointCount} checkpoint lagi` : 'Lengkapi semua item'}
             </button>
           </div>
         </form>
