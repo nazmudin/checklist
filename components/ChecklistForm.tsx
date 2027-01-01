@@ -88,7 +88,7 @@ export default function ChecklistForm({
     ? 'Daftar nama inspector gagal dimuat. Periksa koneksi, lalu coba lagi.'
     : inspectorList?.status === 'missing'
       ? 'Daftar nama inspector belum disiapkan. Hubungi admin.'
-      : 'Belum ada nama inspector. Minta admin menambahkan nama di Panel Admin, menu Pengguna.';
+      : 'Nama inspector belum tersedia.';
   const inspectorMissing = useInspectorDropdown && !inspectorName;
   const inspectorBlocksSubmit = inspectorMissing || isLoadingInspectors || inspectorUnavailable;
   // Nama yang sudah dipilih tapi kemudian dihapus admin tetap ditampilkan supaya pilihan tidak hilang diam-diam.
